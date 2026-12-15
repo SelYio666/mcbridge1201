@@ -2005,6 +2005,14 @@ FILES = [
     "runs/p270-rule-package-audit/result.json",
     "runs/p271-push-blocked-by-remote/README.md",
     "runs/p271-push-blocked-by-remote/result.json",
+    "compat-shim/src/java/top/mcbridge1201/shim/mixin/NbtItemStackShimMixin.java",
+    "runs/p272-combined-shim/README.md",
+    "runs/p272-combined-shim/probe.py",
+    "runs/p272-combined-shim/result.json",
+    "runs/p272-combined-shim/A-latest.log",
+    "runs/p272-combined-shim/B-latest.log",
+    "runs/p272-combined-shim/probe/src/probe/CombinedProbe.java",
+    "runs/p272-combined-shim/probe/fabric.mod.json",
 ]
 
 # manifests/baseline.lock.json is deliberately NOT listed above: it records the results of the

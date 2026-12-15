@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "p272probe",
+  "version": "0.1.0",
+  "name": "p272 combined shim probe",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["probe.CombinedProbe"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15",
+    "minecraft": "1.21.1"
+  }
+}
