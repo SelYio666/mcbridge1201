@@ -1,84 +1,133 @@
 {
   "schemaVersion": "baseline-lock-1",
-  "generatedAt": "2026-12-16T00:57:12+08:00",
+  "generatedAt": "2026-12-16T01:05:21+08:00",
   "tool": "tools/freeze_baseline.py",
   "what": "The 1.20.1 -> Fabric 1.21.1 conversion frozen as a contract: the rule package, the bridge and converter sources, the pinned target indices, the per-artifact evidence statuses and the declared degradations, each by SHA-256.",
   "not": "Not a support claim and not a test run. Nothing here was executed to produce it except the optional --run-gates read-only checks.",
   "git": {
-    "commit": "3e757d4b0aeac13433a67c2bb7db19f72b6accff",
+    "commit": "63a5543e0b376f375e2b332caecd58ec295f4afa",
     "branch": "master",
     "dirty": true,
     "modifiedFiles": [
-      "compat-shim/src/java/top/mcbridge1201/shim/mixin/ItemPredicateAnyFieldMixin.java",
-      "compat-shim/src/resources/fabric.mod.json",
-      "compat-shim/src/resources/mcbridge-compat-shim.mixins.json",
-      "java/src/bridge/java/top/mcbridge1201/bridge/DimensionDataStorageComputeIfAbsent.java",
-      "java/src/bridge/java/top/mcbridge1201/bridge/ItemStackHurtAndBreakLegacy.java",
-      "java/src/bridge/java/top/mcbridge1201/bridge/LivingEntityBroadcastBreakEvent.java",
+      ".gitignore",
+      "WORKSPACE.md",
+      "docs/remaining-work.md",
+      "java/logs/latest.log",
+      "java/src/bridge-1214/java/top/mcbridge1201/bridge/BlockStatePropertiesBridge1214.java",
+      "java/src/bridge-1214/java/top/mcbridge1201/bridge/DrawContextBlitBridge1214.java",
+      "java/src/bridge-1214/java/top/mcbridge1201/bridge/DrawContextTextureBridge1214.java",
+      "java/src/bridge-1214/java/top/mcbridge1201/bridge/InteractionResultBridge1214.java",
+      "java/src/bridge-1214/java/top/mcbridge1201/bridge/RegistryKeyContext.java",
+      "java/src/main/java/top/mcbridge1201/Main.java",
+      "java/src/main/java/top/mcbridge1201/profile/TargetProfile.java",
+      "java/src/main/java/top/mcbridge1201/rules/JarPatcher.java",
+      "java/src/main/java/top/mcbridge1201/rules/RuleSet.java",
+      "java/src/test/java/top/mcbridge1201/JarPatcherInsertBeforeCallTest.java",
+      "java/src/test/java/top/mcbridge1201/JarPatcherRegistrationKeyTest.java",
+      "java/src/test/java/top/mcbridge1201/JvmResolutionTest.java",
+      "java/src/test/java/top/mcbridge1201/RegistryKeyContextTest.java",
+      "java/src/test/java/top/mcbridge1201/RuleSetLoadTest.java",
       "manifests/baseline.lock.json",
-      "probes/p255-vein-bridge/src/java/probe/VeinBridgeProbe.java",
-      "probes/p255-vein-bridge/src/resources/fabric.mod.json",
-      "rules/README.md",
-      "rules/fabric-1.21.1/silk-persistence.json",
-      "rules/fabric-1.21.1/veinminer-damage.json",
+      "manifests/target-fabric-1.21.4-libs.lock.json",
+      "manifests/target-fabric-1.21.4.lock.json",
+      "rules/fabric-1.21.4/blockstate-properties.json",
+      "rules/fabric-1.21.4/interaction-result.json",
+      "rules/fabric-1.21.4/ironchests-blit.json",
+      "rules/fabric-1.21.4/ironchests-draw.json",
+      "rules/fabric-1.21.4/registration-key.json",
+      "rules/fabric-1.21.4/registry-key-context.json",
       "runs/SHA256SUMS.txt",
-      "runs/p251-suggest-rules/README.md",
-      "runs/p251-suggest-rules/logs/after-boot-commands.log",
-      "runs/p251-suggest-rules/logs/before-crash-worldload.log",
-      "runs/p251-suggest-rules/plan-silk.json",
-      "runs/p251-suggest-rules/result.json",
-      "runs/p251-suggest-rules/suggestions/sugg-ironchests/draft-ironchests-5.0.2-fabric.jar.json",
-      "runs/p251-suggest-rules/suggestions/sugg-ironchests/suggestions.json",
-      "runs/p251-suggest-rules/suggestions/sugg-ironchests/suggestions.md",
-      "runs/p251-suggest-rules/suggestions/sugg-lithium/draft-lithium-fabric-mc1.20.1-0.11.4.jar.json",
-      "runs/p251-suggest-rules/suggestions/sugg-lithium/suggestions.json",
-      "runs/p251-suggest-rules/suggestions/sugg-lithium/suggestions.md",
-      "runs/p251-suggest-rules/suggestions/sugg-silk/draft-silk-1.10.1.jar.json",
-      "runs/p251-suggest-rules/suggestions/sugg-silk/suggestions.json",
-      "runs/p251-suggest-rules/suggestions/sugg-silk/suggestions.md",
-      "runs/p251-suggest-rules/suggestions/sugg-trashslot/draft-trashslot-fabric-1.20.1-15.1.5.jar.json",
-      "runs/p251-suggest-rules/suggestions/sugg-trashslot/suggestions.json",
-      "runs/p251-suggest-rules/suggestions/sugg-trashslot/suggestions.md",
-      "runs/p251-suggest-rules/suggestions/sugg-veinminer/draft-Veinminer-2.0.7.jar.json",
-      "runs/p251-suggest-rules/suggestions/sugg-veinminer/suggestions.json",
-      "runs/p251-suggest-rules/suggestions/sugg-veinminer/suggestions.md",
-      "runs/p252-crash-to-rule/README.md",
-      "runs/p252-crash-to-rule/logs/crash-server.log",
-      "runs/p252-crash-to-rule/logs/entityculling-identifier-crash.txt",
-      "runs/p252-crash-to-rule/result.json",
-      "runs/p252-crash-to-rule/suggestions/before7-replay-no-silk-rule/crash-suggestions.json",
-      "runs/p252-crash-to-rule/suggestions/before7-replay-no-silk-rule/crash-suggestions.md",
-      "runs/p252-crash-to-rule/suggestions/before7-with-current-rules/crash-suggestions.json",
-      "runs/p252-crash-to-rule/suggestions/before7-with-current-rules/crash-suggestions.md",
-      "runs/p252-crash-to-rule/suggestions/entityculling-identifier/crash-suggestions.json",
-      "runs/p252-crash-to-rule/suggestions/entityculling-identifier/crash-suggestions.md",
-      "runs/p253-compat-shim/README.md",
-      "runs/p253-compat-shim/container-noany.json",
-      "runs/p253-compat-shim/logs/control-no-shim-crash.log",
-      "runs/p253-compat-shim/logs/variant-shim-boot.log",
-      "runs/p253-compat-shim/logs/variant-shim-rejected-by-mixin.log",
-      "runs/p253-compat-shim/result.json",
-      "runs/p254-forge-symbol-damage/README.md",
-      "runs/p254-forge-symbol-damage/forge-damage.json",
-      "runs/p254-forge-symbol-damage/forge-damage.md",
-      "runs/p254-forge-symbol-damage/result.json",
-      "runs/p255-vein-bridge/README.md",
-      "runs/p255-vein-bridge/logs/p251-baseline-regression.log",
-      "runs/p255-vein-bridge/logs/probe-pass-run.log",
-      "runs/p255-vein-bridge/logs/veinminer-regression.log",
-      "runs/p255-vein-bridge/result.json",
-      "runs/p256-veinminer-e2e/README.md",
-      "runs/p256-veinminer-e2e/drive.py",
-      "runs/p256-veinminer-e2e/logs/client.log",
-      "runs/p256-veinminer-e2e/logs/screen-before.png",
-      "runs/p256-veinminer-e2e/logs/server.log",
-      "runs/p256-veinminer-e2e/result.json",
-      "tools/build_compat_shim.py",
-      "tools/build_vein_probe.py",
-      "tools/forge_symbol_damage.py",
+      "runs/p247-fabric-1.21.4-delta/README.md",
+      "runs/p247-fabric-1.21.4-delta/official-changes.json",
+      "runs/p247-fabric-1.21.4-delta/profile-check-1.21.4-with-1211-rules.json",
+      "runs/p247-fabric-1.21.4-delta/profile-check-1.21.4.json",
+      "runs/p247-fabric-1.21.4-delta/result.json",
+      "runs/p247-fabric-1.21.4-delta/static-fixture-1.21.1.json",
+      "runs/p247-fabric-1.21.4-delta/static-fixture-1.21.4.json",
+      "runs/p247-fabric-1.21.4-delta/static-ironchests-5.0.2-1.21.1.json",
+      "runs/p247-fabric-1.21.4-delta/static-ironchests-5.0.2-1.21.4.json",
+      "runs/p248-registry-key-gap/README.md",
+      "runs/p248-registry-key-gap/result.json",
+      "runs/p249-registration-key-rule/README.md",
+      "runs/p249-registration-key-rule/disassembly-after.txt",
+      "runs/p249-registration-key-rule/disassembly-before.txt",
+      "runs/p249-registration-key-rule/result.json",
+      "runs/p250-1214-break-classification/README.md",
+      "runs/p250-1214-break-classification/result.json",
+      "runs/p251-1214-compile-closure/README.md",
+      "runs/p251-1214-compile-closure/build-bridges.log",
+      "runs/p251-1214-compile-closure/result.json",
+      "runs/p252-1214-first-bridge/README.md",
+      "runs/p252-1214-first-bridge/disassembly-after.txt",
+      "runs/p252-1214-first-bridge/disassembly-before.txt",
+      "runs/p252-1214-first-bridge/result.json",
+      "runs/p253-desc-compat/README.md",
+      "runs/p253-desc-compat/result.json",
+      "runs/p254-1214-draw-rules/README.md",
+      "runs/p254-1214-draw-rules/disassembly-GeneratedScreenRenderer-after.txt",
+      "runs/p254-1214-draw-rules/disassembly-GeneratedScreenRenderer-before.txt",
+      "runs/p254-1214-draw-rules/disassembly-TexturedScreenRenderer-after.txt",
+      "runs/p254-1214-draw-rules/disassembly-TexturedScreenRenderer-before.txt",
+      "runs/p254-1214-draw-rules/result.json",
+      "runs/p255-desc-rejudged/README.md",
+      "runs/p255-desc-rejudged/result.json",
+      "runs/p256-1214-interaction-result/README.md",
+      "runs/p256-1214-interaction-result/result.json",
+      "runs/p257-1214-field-rules/README.md",
+      "runs/p257-1214-field-rules/result.json",
+      "runs/p258-resourceful-registration-probe/README.md",
+      "runs/p258-resourceful-registration-probe/javap-FabricRegistryEntry.txt",
+      "runs/p258-resourceful-registration-probe/javap-FabricResourcefulRegistry.txt",
+      "runs/p258-resourceful-registration-probe/result.json",
+      "runs/p259-insert-before-call/README.md",
+      "runs/p259-insert-before-call/result.json",
+      "runs/p260-registry-context-attempt/README.md",
+      "runs/p260-registry-context-attempt/result.json",
+      "runs/p261-rule-target-check/README.md",
+      "runs/p261-rule-target-check/result.json",
+      "runs/p262-stale-cli-root-cause/README.md",
+      "runs/p262-stale-cli-root-cause/result.json",
+      "runs/p263-registration-skill-split/README.md",
+      "runs/p263-registration-skill-split/result.json",
+      "runs/p264-registry-context-lifetime/README.md",
+      "runs/p264-registry-context-lifetime/result.json",
+      "runs/p265-key-injection-boundary/README.md",
+      "runs/p265-key-injection-boundary/javap-RegistryKeyContext.txt",
+      "runs/p265-key-injection-boundary/result.json",
+      "runs/p266-rule-package-reuse/README.md",
+      "runs/p266-rule-package-reuse/result.json",
+      "runs/p267-removed-members-reclassified/README.md",
+      "runs/p267-removed-members-reclassified/result.json",
+      "runs/p268-signature-not-mechanical/README.md",
+      "runs/p268-signature-not-mechanical/result.json",
+      "runs/p270-rule-package-audit/README.md",
+      "runs/p270-rule-package-audit/result.json",
+      "runs/p271-push-blocked-by-remote/README.md",
+      "runs/p271-push-blocked-by-remote/result.json",
+      "targets/fabric-1.21.4.json",
+      "tools/audit_rule_package.py",
+      "tools/build_bridges.py",
+      "tools/check_bridge_structure.py",
+      "tools/check_desc_compat.py",
+      "tools/check_rule_targets.py",
+      "tools/classify_1214_breaks.py",
+      "tools/classpool.py",
+      "tools/compare_rule_packages.py",
+      "tools/expand_bundle_libs.py",
+      "tools/fetch_target_1214.py",
+      "tools/fetch_target_libs.py",
+      "tools/freeze_baseline.py",
       "tools/hash_evidence.py",
-      "tools/suggest_from_crash.py",
-      "tools/suggest_rules.py"
+      "tools/probe_resourceful_registration.py",
+      "tools/probe_target_bridges.py",
+      "tools/resolve_removed_members.py",
+      "tools/run_1214_delta.py",
+      "tools/run_1214_draw_rules.py",
+      "tools/run_1214_field_rules.py",
+      "tools/run_1214_first_bridge.py",
+      "tools/run_1214_interaction_bridge.py",
+      "tools/run_registration_rule.py",
+      "tools/scan_registration_sites.py"
     ],
     "untrackedFiles": [],
     "note": "Recorded, not compared by --check: a worktree is expected to be ahead of the commit it was frozen at. Only inputs.* moving means the frozen contract moved."
@@ -126,177 +175,216 @@
   },
   "inputs": {
     "rules": {
-      "root": "rules/fabric-1.21.1",
-      "count": 31,
-      "packageSha256": "e41060c679ea16c97184e56ea232df928850a8cb18b87ee48be781268c66ca7d",
-      "files": [
-        {
-          "path": "rules/fabric-1.21.1/appleskin-food.json",
-          "sha256": "4328d3e696eb9a76b902277dea4a6d94595bceca8049213766a866dcc6fd5789",
-          "size": 4301
-        },
-        {
-          "path": "rules/fabric-1.21.1/appleskin-tooltip.json",
-          "sha256": "2f3c1602bcedb40c0ec2266e5705520e33e61a74a1208e3f0adcab0301f9def7",
-          "size": 994
-        },
-        {
-          "path": "rules/fabric-1.21.1/cloth-config-render.json",
-          "sha256": "733bd94c3631f6e87b8982e191a3b2d626db7b9322b2d9d701b53f95f0b5f1c8",
-          "size": 13062
-        },
-        {
-          "path": "rules/fabric-1.21.1/cloth-config.json",
-          "sha256": "3ceb405b6b4ba16a6667a88caed9a624178011ded72edde6fa059d96654e210e",
-          "size": 5364
-        },
-        {
-          "path": "rules/fabric-1.21.1/container.json",
-          "sha256": "5ec89cec31da14ed35fb6bae4446ac063636684ddea25ab3465a64f590e5d168",
-          "size": 5682
-        },
-        {
-          "path": "rules/fabric-1.21.1/dyecolor-components.json",
-          "sha256": "d05f05cfff5fd7f899a985a047b5b84e68dda9ed2188c84cfe3eeb30bbd23a2c",
-          "size": 1036
-        },
-        {
-          "path": "rules/fabric-1.21.1/entityculling-mixin-port.json",
-          "sha256": "a457860ae233067723a85828160480293b9ca7f78c33a757beae3063a874dad5",
-          "size": 2473
-        },
-        {
-          "path": "rules/fabric-1.21.1/entrylist-constructor.json",
-          "sha256": "85b07b73247b686d0a6bcab7312f4bcc525b7f7550864442a0ce058234d3f8f6",
-          "size": 1524
-        },
-        {
-          "path": "rules/fabric-1.21.1/fabric-legacy-networking.json",
-          "sha256": "758089110e998572ea002f7bfd737fa781352865b6caa21125bbcf0b88159638",
-          "size": 8636
-        },
-        {
-          "path": "rules/fabric-1.21.1/fallingtree-tombstones.json",
-          "sha256": "68450cf17f3e9a00d94ddec9dccc411c1a94ad804742b883079a1a265ecf7c6c",
-          "size": 2528
-        },
-        {
-          "path": "rules/fabric-1.21.1/identifier-single-arg.json",
-          "sha256": "9083efd03c143c8cfffa1d31dba20846cb96f5d5bace34f0109ccab2821e533e",
-          "size": 1753
-        },
-        {
-          "path": "rules/fabric-1.21.1/immediatelyfast-batching-port.json",
-          "sha256": "483fa436e0d02c8859e7654d67cda7df7fda3a2e9ac8ba4a95222121c9b9327e",
-          "size": 11759
-        },
-        {
-          "path": "rules/fabric-1.21.1/ironchests-draw.json",
-          "sha256": "b2b4c5db71ea8656a73549350ee8242eb637bc297ddf7b0674c63837a7d6f755",
-          "size": 1266
-        },
-        {
-          "path": "rules/fabric-1.21.1/ironchests-nbt.json",
-          "sha256": "e73b86004dcd12f8d42ebab1ff267032c81c952125bb19b9586f9723784fd385",
-          "size": 2400
-        },
-        {
-          "path": "rules/fabric-1.21.1/ironchests-screen.json",
-          "sha256": "93f4a0ab98dc05cc3b64cd2ac4d85a8abaa481c587900302d758c2130a2bc5b7",
-          "size": 1123
-        },
-        {
-          "path": "rules/fabric-1.21.1/lithium-degraded.json",
-          "sha256": "26fd8e4fc494830191f76bf3542cb8c87fbf94fc860204788530aba14c70af33",
-          "size": 702
-        },
-        {
-          "path": "rules/fabric-1.21.1/lithium-varint.json",
-          "sha256": "702ab95bb3fea1b84f04142a137b284e51cdf65989656d8f8593a81185f00762",
-          "size": 971
-        },
-        {
-          "path": "rules/fabric-1.21.1/lithium.json",
-          "sha256": "a3bd4dfb842f6867605cb2ad3b6ac0a65f9608e7ccb12fd9d1dcd9371b55d6d1",
-          "size": 9417
-        },
-        {
-          "path": "rules/fabric-1.21.1/modmenu-list-render.json",
-          "sha256": "bed6d52b6fa2222098e84172e2b20ad712acc295523f18f6d3e4bfefa2167a1f",
-          "size": 3745
-        },
-        {
-          "path": "rules/fabric-1.21.1/modmenu-options.json",
-          "sha256": "1616da2e3aa7354c0c632b51bebc55db4e498d6463cb23d4e1b68149d6a95edc",
-          "size": 1819
-        },
-        {
-          "path": "rules/fabric-1.21.1/modmenu-textfield.json",
-          "sha256": "f81b6b9cb8ca587d1460817188bd042a8446b30501ab9428b395f8c5f221ac37",
-          "size": 1133
-        },
-        {
-          "path": "rules/fabric-1.21.1/modmenu-title-screen.json",
-          "sha256": "6d4f8808d1dd06fb34eaf5f8c75d63240415047134d28967db9ae970c5670773",
-          "size": 1854
-        },
-        {
-          "path": "rules/fabric-1.21.1/nbt-packet.json",
-          "sha256": "ca7aaeb2172d533bfed5cce20570f98404b27d0a9907225c0f99014d98f1d8e9",
-          "size": 1193
-        },
-        {
-          "path": "rules/fabric-1.21.1/render-widget-override.json",
-          "sha256": "06bf5a4d415fa7783e064042006656867f2a512e1654ba7b6fdcfbb308ed088a",
-          "size": 2750
-        },
-        {
-          "path": "rules/fabric-1.21.1/shulker-nbt.json",
-          "sha256": "bbde5b97f55535720ffe60ad249decc3d8ef1a18b8cc666ef5cfeef9c18aae9a",
-          "size": 6662
-        },
-        {
-          "path": "rules/fabric-1.21.1/silk-persistence.json",
-          "sha256": "932e0c5715887b8dad77881a1fbcd12b9f6df55e7d06d95f81ff6d209c732363",
-          "size": 1547
-        },
-        {
-          "path": "rules/fabric-1.21.1/status-effect-instance.json",
-          "sha256": "fba00a19f56f887427b3341d324468051ce3f353cb9168339eaf73ca5e794796",
-          "size": 3612
-        },
-        {
-          "path": "rules/fabric-1.21.1/textured-button.json",
-          "sha256": "f5258c8d13d9968f1083562b1ab929077b5e64dc7d73da6fed4a11bb9b6441e1",
-          "size": 1771
-        },
-        {
-          "path": "rules/fabric-1.21.1/trashslot-sendtoserver.json",
-          "sha256": "305176d854a2203c038cb20b70f975af807b8640c390e471beb946b6d9ab7cbe",
-          "size": 2043
-        },
-        {
-          "path": "rules/fabric-1.21.1/trashslot.json",
-          "sha256": "4428d035de3af501349290608d8ee58172dfb9956ebec69162c733444aae9c2c",
-          "size": 11204
-        },
-        {
-          "path": "rules/fabric-1.21.1/veinminer-damage.json",
-          "sha256": "6f90644fcd8572214d16c62c3ea348f7d6d436b2482b152c72c779f6ee9ee051",
-          "size": 2233
-        }
-      ]
+      "rules/fabric-1.21.1": {
+        "root": "rules/fabric-1.21.1",
+        "count": 31,
+        "packageSha256": "e41060c679ea16c97184e56ea232df928850a8cb18b87ee48be781268c66ca7d",
+        "files": [
+          {
+            "path": "rules/fabric-1.21.1/appleskin-food.json",
+            "sha256": "4328d3e696eb9a76b902277dea4a6d94595bceca8049213766a866dcc6fd5789",
+            "size": 4301
+          },
+          {
+            "path": "rules/fabric-1.21.1/appleskin-tooltip.json",
+            "sha256": "2f3c1602bcedb40c0ec2266e5705520e33e61a74a1208e3f0adcab0301f9def7",
+            "size": 994
+          },
+          {
+            "path": "rules/fabric-1.21.1/cloth-config-render.json",
+            "sha256": "733bd94c3631f6e87b8982e191a3b2d626db7b9322b2d9d701b53f95f0b5f1c8",
+            "size": 13062
+          },
+          {
+            "path": "rules/fabric-1.21.1/cloth-config.json",
+            "sha256": "3ceb405b6b4ba16a6667a88caed9a624178011ded72edde6fa059d96654e210e",
+            "size": 5364
+          },
+          {
+            "path": "rules/fabric-1.21.1/container.json",
+            "sha256": "5ec89cec31da14ed35fb6bae4446ac063636684ddea25ab3465a64f590e5d168",
+            "size": 5682
+          },
+          {
+            "path": "rules/fabric-1.21.1/dyecolor-components.json",
+            "sha256": "d05f05cfff5fd7f899a985a047b5b84e68dda9ed2188c84cfe3eeb30bbd23a2c",
+            "size": 1036
+          },
+          {
+            "path": "rules/fabric-1.21.1/entityculling-mixin-port.json",
+            "sha256": "a457860ae233067723a85828160480293b9ca7f78c33a757beae3063a874dad5",
+            "size": 2473
+          },
+          {
+            "path": "rules/fabric-1.21.1/entrylist-constructor.json",
+            "sha256": "85b07b73247b686d0a6bcab7312f4bcc525b7f7550864442a0ce058234d3f8f6",
+            "size": 1524
+          },
+          {
+            "path": "rules/fabric-1.21.1/fabric-legacy-networking.json",
+            "sha256": "758089110e998572ea002f7bfd737fa781352865b6caa21125bbcf0b88159638",
+            "size": 8636
+          },
+          {
+            "path": "rules/fabric-1.21.1/fallingtree-tombstones.json",
+            "sha256": "68450cf17f3e9a00d94ddec9dccc411c1a94ad804742b883079a1a265ecf7c6c",
+            "size": 2528
+          },
+          {
+            "path": "rules/fabric-1.21.1/identifier-single-arg.json",
+            "sha256": "9083efd03c143c8cfffa1d31dba20846cb96f5d5bace34f0109ccab2821e533e",
+            "size": 1753
+          },
+          {
+            "path": "rules/fabric-1.21.1/immediatelyfast-batching-port.json",
+            "sha256": "483fa436e0d02c8859e7654d67cda7df7fda3a2e9ac8ba4a95222121c9b9327e",
+            "size": 11759
+          },
+          {
+            "path": "rules/fabric-1.21.1/ironchests-draw.json",
+            "sha256": "b2b4c5db71ea8656a73549350ee8242eb637bc297ddf7b0674c63837a7d6f755",
+            "size": 1266
+          },
+          {
+            "path": "rules/fabric-1.21.1/ironchests-nbt.json",
+            "sha256": "e73b86004dcd12f8d42ebab1ff267032c81c952125bb19b9586f9723784fd385",
+            "size": 2400
+          },
+          {
+            "path": "rules/fabric-1.21.1/ironchests-screen.json",
+            "sha256": "93f4a0ab98dc05cc3b64cd2ac4d85a8abaa481c587900302d758c2130a2bc5b7",
+            "size": 1123
+          },
+          {
+            "path": "rules/fabric-1.21.1/lithium-degraded.json",
+            "sha256": "26fd8e4fc494830191f76bf3542cb8c87fbf94fc860204788530aba14c70af33",
+            "size": 702
+          },
+          {
+            "path": "rules/fabric-1.21.1/lithium-varint.json",
+            "sha256": "702ab95bb3fea1b84f04142a137b284e51cdf65989656d8f8593a81185f00762",
+            "size": 971
+          },
+          {
+            "path": "rules/fabric-1.21.1/lithium.json",
+            "sha256": "a3bd4dfb842f6867605cb2ad3b6ac0a65f9608e7ccb12fd9d1dcd9371b55d6d1",
+            "size": 9417
+          },
+          {
+            "path": "rules/fabric-1.21.1/modmenu-list-render.json",
+            "sha256": "bed6d52b6fa2222098e84172e2b20ad712acc295523f18f6d3e4bfefa2167a1f",
+            "size": 3745
+          },
+          {
+            "path": "rules/fabric-1.21.1/modmenu-options.json",
+            "sha256": "1616da2e3aa7354c0c632b51bebc55db4e498d6463cb23d4e1b68149d6a95edc",
+            "size": 1819
+          },
+          {
+            "path": "rules/fabric-1.21.1/modmenu-textfield.json",
+            "sha256": "f81b6b9cb8ca587d1460817188bd042a8446b30501ab9428b395f8c5f221ac37",
+            "size": 1133
+          },
+          {
+            "path": "rules/fabric-1.21.1/modmenu-title-screen.json",
+            "sha256": "6d4f8808d1dd06fb34eaf5f8c75d63240415047134d28967db9ae970c5670773",
+            "size": 1854
+          },
+          {
+            "path": "rules/fabric-1.21.1/nbt-packet.json",
+            "sha256": "ca7aaeb2172d533bfed5cce20570f98404b27d0a9907225c0f99014d98f1d8e9",
+            "size": 1193
+          },
+          {
+            "path": "rules/fabric-1.21.1/render-widget-override.json",
+            "sha256": "06bf5a4d415fa7783e064042006656867f2a512e1654ba7b6fdcfbb308ed088a",
+            "size": 2750
+          },
+          {
+            "path": "rules/fabric-1.21.1/shulker-nbt.json",
+            "sha256": "bbde5b97f55535720ffe60ad249decc3d8ef1a18b8cc666ef5cfeef9c18aae9a",
+            "size": 6662
+          },
+          {
+            "path": "rules/fabric-1.21.1/silk-persistence.json",
+            "sha256": "932e0c5715887b8dad77881a1fbcd12b9f6df55e7d06d95f81ff6d209c732363",
+            "size": 1547
+          },
+          {
+            "path": "rules/fabric-1.21.1/status-effect-instance.json",
+            "sha256": "fba00a19f56f887427b3341d324468051ce3f353cb9168339eaf73ca5e794796",
+            "size": 3612
+          },
+          {
+            "path": "rules/fabric-1.21.1/textured-button.json",
+            "sha256": "f5258c8d13d9968f1083562b1ab929077b5e64dc7d73da6fed4a11bb9b6441e1",
+            "size": 1771
+          },
+          {
+            "path": "rules/fabric-1.21.1/trashslot-sendtoserver.json",
+            "sha256": "305176d854a2203c038cb20b70f975af807b8640c390e471beb946b6d9ab7cbe",
+            "size": 2043
+          },
+          {
+            "path": "rules/fabric-1.21.1/trashslot.json",
+            "sha256": "4428d035de3af501349290608d8ee58172dfb9956ebec69162c733444aae9c2c",
+            "size": 11204
+          },
+          {
+            "path": "rules/fabric-1.21.1/veinminer-damage.json",
+            "sha256": "6f90644fcd8572214d16c62c3ea348f7d6d436b2482b152c72c779f6ee9ee051",
+            "size": 2233
+          }
+        ]
+      },
+      "rules/fabric-1.21.4": {
+        "root": "rules/fabric-1.21.4",
+        "count": 6,
+        "packageSha256": "e467869d932a63a582caf8437e517916251f4f4d1ff5babfeab0c4fd4ec9705a",
+        "files": [
+          {
+            "path": "rules/fabric-1.21.4/blockstate-properties.json",
+            "sha256": "264cffbba953364d824c6ac3f59d710db52d2add91950d92ac6ee738d1a4601d",
+            "size": 2032
+          },
+          {
+            "path": "rules/fabric-1.21.4/interaction-result.json",
+            "sha256": "f18a041568b7be42be362b45e9fb1889af8d5846ed60ba30f3b8ae0d379190be",
+            "size": 2473
+          },
+          {
+            "path": "rules/fabric-1.21.4/ironchests-blit.json",
+            "sha256": "86022a0a29247a017cabce0dddd9361b50e1512de40a5d0462ea8b2857e89447",
+            "size": 2359
+          },
+          {
+            "path": "rules/fabric-1.21.4/ironchests-draw.json",
+            "sha256": "add66520fab74e1fe739535ee7ac819c3180b9d1a9ee90bf3f0ed209d1143610",
+            "size": 1634
+          },
+          {
+            "path": "rules/fabric-1.21.4/registration-key.json",
+            "sha256": "d0143fc920e9605ef129b9da19f032d0cb30b2cd0623a0191e610c33e40d76ae",
+            "size": 2081
+          },
+          {
+            "path": "rules/fabric-1.21.4/registry-key-context.json",
+            "sha256": "bd842677581e9abb92eddd63011df9ffe235782e8327a5857c4bad3670fdb7c3",
+            "size": 3073
+          }
+        ]
+      }
     },
     "sources": {
       "java/src/main": {
         "root": "java/src/main",
         "count": 17,
-        "packageSha256": "acdafff73f4d36b8accb25c6d52b7b1b42bef9a2be0c7b1b19d88685004efecb",
+        "packageSha256": "c862c77015fab7bfd65f911ee26737390510f5c9ceea051fc925ef0e03130611",
         "files": [
           {
             "path": "java/src/main/java/top/mcbridge1201/Main.java",
-            "sha256": "1d098f8c77c131e671fdb8a712f0c406ce0785866900858b9593d8c4c1fc1eae",
-            "size": 32349
+            "sha256": "90a1a494c0c8badb0576306fa19a598e868f0864674b0d67ecd3d8adbd3bbcda",
+            "size": 32483
           },
           {
             "path": "java/src/main/java/top/mcbridge1201/analyze/Analyzer.java",
@@ -325,8 +413,8 @@
           },
           {
             "path": "java/src/main/java/top/mcbridge1201/profile/TargetProfile.java",
-            "sha256": "0b2f26febf63ba44b6966d491b8bd149e1c6eeebd9fca60c78c28e9b5724b7c7",
-            "size": 35134
+            "sha256": "fcd681f7ef63e4c26d81d95e5e06bb261b430e722af79f098a0544c94549ce22",
+            "size": 35786
           },
           {
             "path": "java/src/main/java/top/mcbridge1201/remap/Hierarchy.java",
@@ -350,13 +438,13 @@
           },
           {
             "path": "java/src/main/java/top/mcbridge1201/rules/JarPatcher.java",
-            "sha256": "f0fc3893c72e709ea670e0ee56d4b8f67b593d380f5896d3c0b400a18a625a25",
-            "size": 55208
+            "sha256": "3fbbe76383937e9fd7c21ff9e9056f4800c3ce5796cc4fbc9e4577054bf74e7f",
+            "size": 66894
           },
           {
             "path": "java/src/main/java/top/mcbridge1201/rules/RuleSet.java",
-            "sha256": "fd459b209cfad04fa171bbf6fdb9146349b5a210781925c60b348d151bb740a5",
-            "size": 18555
+            "sha256": "5c9f0485583e67c1f52b3efde71fbd6c8c31f12f6ccd18f9b04767efcadb0a18",
+            "size": 25489
           },
           {
             "path": "java/src/main/java/top/mcbridge1201/scan/ArtifactScanner.java",
@@ -603,8 +691,8 @@
       },
       "java/src/test": {
         "root": "java/src/test",
-        "count": 11,
-        "packageSha256": "c2a119d6563be7849807075b4b49b1f179819cb6691d8dc7d34075f297758432",
+        "count": 16,
+        "packageSha256": "2f8b6d0d9576c1336ac4c83ab0b9c8ccd908325ba0714bd1678b0ea7366488c1",
         "files": [
           {
             "path": "java/src/test/java/top/mcbridge1201/AnalyzerCoreTest.java",
@@ -627,6 +715,11 @@
             "size": 4559
           },
           {
+            "path": "java/src/test/java/top/mcbridge1201/JarPatcherInsertBeforeCallTest.java",
+            "sha256": "3b0429b74595e7021951b4eb70ffe55584b4fa08d9251cec5f02618e193fb578",
+            "size": 11918
+          },
+          {
             "path": "java/src/test/java/top/mcbridge1201/JarPatcherKeepPrefixTest.java",
             "sha256": "bd2b93919e814b58c1760e716a27c7f3a3033f753bf3d10f973d03d6f8f79b03",
             "size": 9749
@@ -635,6 +728,16 @@
             "path": "java/src/test/java/top/mcbridge1201/JarPatcherMethodRenameTest.java",
             "sha256": "d52b23c9dc980218ae5968c24da00b780f028fd44535e8f04f603f7562a51a72",
             "size": 8254
+          },
+          {
+            "path": "java/src/test/java/top/mcbridge1201/JarPatcherRegistrationKeyTest.java",
+            "sha256": "be74a14bacd1c650e6c3b83f263459871d6f35743b5a1cd8fa34ffee2d0485bf",
+            "size": 9222
+          },
+          {
+            "path": "java/src/test/java/top/mcbridge1201/JvmResolutionTest.java",
+            "sha256": "90209d2af4185401d29b7ffdee25a46e848e5b3b5b959def265667b8bd0fbcfb",
+            "size": 6900
           },
           {
             "path": "java/src/test/java/top/mcbridge1201/MixinCallbackAdaptationTest.java",
@@ -657,6 +760,16 @@
             "size": 10629
           },
           {
+            "path": "java/src/test/java/top/mcbridge1201/RegistryKeyContextTest.java",
+            "sha256": "565737366ef30efbf272e93c34da0fc4eed1f23b6d8ef3e21335faf23be0aaa8",
+            "size": 9601
+          },
+          {
+            "path": "java/src/test/java/top/mcbridge1201/RuleSetLoadTest.java",
+            "sha256": "4544c9adbfbf01b1b36470858339798e4e34d06a19799e1e3746a94904823266",
+            "size": 1199
+          },
+          {
             "path": "java/src/test/java/top/mcbridge1201/TargetProfileValidationTest.java",
             "sha256": "76879c41b3752c8ea14f62e245c3605858445af047e89b53b4751039f2a1a851",
             "size": 16125
@@ -665,9 +778,9 @@
       }
     },
     "tools": {
-      "count": 16,
-      "present": 16,
-      "packageSha256": "c91a01ca82aa7edf45082b1e4635b745e6643f284c3e82958231e4607c922ac8",
+      "count": 34,
+      "present": 34,
+      "packageSha256": "5888fbd03d7f8d81c56d04d8a95a0cef11782b0e652d7a35b9b81d9864b58974",
       "files": [
         {
           "path": "tools/check_hashes.py",
@@ -691,8 +804,8 @@
         },
         {
           "path": "tools/hash_evidence.py",
-          "sha256": "8d3fa4c0955bf9fb65c64e8b383c20a5a68827cd4e477cba9b7cedadf5eb24da",
-          "size": 94073
+          "sha256": "d209d3cd99131f1ff515d7e6ef0ca51707b5d3438dda05eeb4c6c32486cec282",
+          "size": 100144
         },
         {
           "path": "tools/release_check.py",
@@ -701,8 +814,8 @@
         },
         {
           "path": "tools/build_bridges.py",
-          "sha256": "68dab9c462f0416f25d5501338cfe7f00ab38e3c281f05267cb72145bf19f69e",
-          "size": 13686
+          "sha256": "6fc7a3da24bf119a609d05c4ac7d962121a3fe97717507f17fc0a361d9f53365",
+          "size": 14990
         },
         {
           "path": "tools/conversion_cache.py",
@@ -713,6 +826,96 @@
           "path": "tools/build_source_fixture.py",
           "sha256": "783ac33fbdfbd0f9539ed53deb566c0ff4393d9d9a64d2b414ce286b5556338a",
           "size": 10112
+        },
+        {
+          "path": "tools/fetch_target_1214.py",
+          "sha256": "733587afdf4037f68154dc196cebaad6778592dd8d85f82398c1c0bfd2b8fec0",
+          "size": 6794
+        },
+        {
+          "path": "tools/run_1214_delta.py",
+          "sha256": "d7b26402b43f1d8b1ddb172ac4b824db3818b317718f9fa38b5b838b3a69ec58",
+          "size": 19267
+        },
+        {
+          "path": "tools/scan_registration_sites.py",
+          "sha256": "e430f2b8a9f3b3f9a9a255a46b53bbfb6deada6972794f74824b332321ef3cea",
+          "size": 13981
+        },
+        {
+          "path": "tools/run_registration_rule.py",
+          "sha256": "5818d12fd07794b0eb0dca25161bdf54a012bb8902aa8762036d9b9e170e425c",
+          "size": 7718
+        },
+        {
+          "path": "tools/classify_1214_breaks.py",
+          "sha256": "5c35efc10b20f63a5edfa959805eb454eec22b5e2fc3e6f154999034e25f0979",
+          "size": 8444
+        },
+        {
+          "path": "tools/fetch_target_libs.py",
+          "sha256": "d0ee54bb367aa64c635ea27b1cd3ee4a71fa8a8117ea9533ab4d90e4decec9c9",
+          "size": 5545
+        },
+        {
+          "path": "tools/expand_bundle_libs.py",
+          "sha256": "6eaaeef4b5b85e90f72f1e5bea66fa8707be8281b4dffb67b9539b571bb0651c",
+          "size": 3687
+        },
+        {
+          "path": "tools/probe_target_bridges.py",
+          "sha256": "01878c27ba7e8a94b0a55922cdb2fe1bb038847e862becb29b04168ce0e4d5a6",
+          "size": 6288
+        },
+        {
+          "path": "tools/run_1214_first_bridge.py",
+          "sha256": "0cc819b34f301d6944138c65af102f7d9966f441400a22a7808bff766faee5e5",
+          "size": 7725
+        },
+        {
+          "path": "tools/check_desc_compat.py",
+          "sha256": "d72c8157fb9a7d34cb4337b8e69c8ce6a1b9e64508f9e88739cd20a1c4d8a5cc",
+          "size": 9638
+        },
+        {
+          "path": "tools/run_1214_draw_rules.py",
+          "sha256": "55ebc33b60d6c15e31039365142a161796e033c209b7546686a2fbab34d3e743",
+          "size": 12016
+        },
+        {
+          "path": "tools/run_1214_interaction_bridge.py",
+          "sha256": "0d81d9ebac87680f5e4f3473986c29ab017cba04ec1140808e941bf2843aea9e",
+          "size": 12314
+        },
+        {
+          "path": "tools/run_1214_field_rules.py",
+          "sha256": "d9cd7675915c5edd71822e45d9118a9c6ac6fff0e71e978429b09c01a8d1f0eb",
+          "size": 10250
+        },
+        {
+          "path": "tools/probe_resourceful_registration.py",
+          "sha256": "e980b70b30d5791b001598e86dc487b2a34bb78c14153baf6830634b2815c18b",
+          "size": 8583
+        },
+        {
+          "path": "tools/check_rule_targets.py",
+          "sha256": "3318723ea50d070d961f986c43aad5737da610e05c260333d3ecdb3d48a36b33",
+          "size": 6058
+        },
+        {
+          "path": "tools/check_bridge_structure.py",
+          "sha256": "b7bf67e69b9b8525831954d85a73cc3698e02510dcf9a7cfbb97eb91258acdb2",
+          "size": 6309
+        },
+        {
+          "path": "tools/compare_rule_packages.py",
+          "sha256": "f231a0199a624b0edc1d5a15c233755381e599e10dfa661c6e91f66f29c893e0",
+          "size": 8555
+        },
+        {
+          "path": "tools/audit_rule_package.py",
+          "sha256": "c556ffdea7c96e71b83b6b0dcca849bfdafa8c17304e6e3a1062bd0d15642176",
+          "size": 6480
         },
         {
           "path": "tools/run_target_gate.py",
@@ -746,8 +949,8 @@
         },
         {
           "path": "tools/freeze_baseline.py",
-          "sha256": "fb91d38d20cad7f2340f07f012b39a171cb9aedc5db3258436d6ea16d39452fb",
-          "size": 17910
+          "sha256": "09b757579b6e6c2b705ead4a3bb03b7f2b1ff4713bf92e2d81cd6f918c1aac28",
+          "size": 18751
         }
       ]
     },
@@ -775,7 +978,7 @@
     }
   },
   "targetProfiles": {
-    "count": 2,
+    "count": 3,
     "profiles": [
       {
         "path": "targets/fabric-1.20.4.json",
@@ -800,6 +1003,18 @@
         "namespace": "intermediary",
         "bridgeAbi": "mcbridge-bridge-1",
         "ruleOrderEntries": 29
+      },
+      {
+        "path": "targets/fabric-1.21.4.json",
+        "sha256": "655c94bb1cb08797c329d6055f6e254173f97613922be9823715aba1af5caf67",
+        "profileId": "fabric-1.21.4",
+        "targetId": "fabric-1.21.4",
+        "minecraft": "1.21.4",
+        "loader": "fabric",
+        "javaMajor": 21,
+        "namespace": "intermediary",
+        "bridgeAbi": "mcbridge-bridge-1",
+        "ruleOrderEntries": 6
       }
     ]
   },
@@ -898,7 +1113,7 @@
       },
       {
         "path": "docs/remaining-work.md",
-        "sha256": "ec3548445ced86d630d35f09b340b9de7746e98e02d877d3f4e2572918e2427d"
+        "sha256": "0ee9d4c4e8713e4df43ed97111941319ca4bfc92a2984b39a8a82d7fff2f4b4b"
       },
       {
         "path": "docs/STATUS.md",

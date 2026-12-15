@@ -185,6 +185,18 @@ public final class RuleSet {
      * Needed when a constructor became private (e.g. {@code new Identifier(ns, path)} in 1.21.1).
      */
     public static final class ConstructorRedirect {
+        /**
+         * Skip this redirect inside any method that calls the given member.
+         *
+         * <p>Two rules can want the same constructor: `registrationKeys` injects a key right after
+         * `new Settings()` when the register call is in the same method, and the context rule
+         * replaces the constructor outright for settings built inside a lambda (where the id is not
+         * in scope). Without a skill split they fight over the same site and the first one wins.
+         * This field is how the context rule stays out of the way: it declines any method that has
+         * a registration call, because that is `registrationKeys`' territory.
+         */
+        public String skipWhenCallsOwner;
+        public String skipWhenCallsName;
         public String id;
         public String owner;
         public String desc;
@@ -263,6 +275,124 @@ public final class RuleSet {
         public String risk;
         public String evidence;
     }
+
+    /**
+     * Injects a registry key into a settings object that was built without one.
+     *
+     * <p>1.21.2 made block/item settings carry their registry key before registration; a 1.20.1
+     * source never calls the setter, so this is an <em>absent call</em>, not a wrong reference.
+     * None of the other rule types can express it: there is no call site to rewrite, the key is
+     * not a constructor argument, and replacing the body would drop the surrounding logic.
+     *
+     * <p>The rewrite is deliberately narrow. It fires only when, in the same method, an instance
+     * of {@code settingsClass} is constructed, the two loads pushed most recently before it are
+     * replayable (a registry and an id), and a register call follows within {@code maxDistance}
+     * instructions. Anything else is left untouched rather than guessed at.
+     */
+    public static final class RegistrationKey {
+        public String id;
+        /** The register call that proves this is a registration site and not any settings use. */
+        public String registerOwner;
+        public String registerName;
+        /** Settings class, e.g. {@code net/minecraft/class_1792$class_1793}. */
+        public String settingsClass;
+        /** Settings constructor descriptor, e.g. {@code ()V}. */
+        public String settingsCtorDesc;
+        /** The setter to inject, e.g. {@code method_63686} on the settings class. */
+        public String setterOwner;
+        public String setterName;
+        public String setterDesc;
+        /** {@code RegistryKey.of} on the ResourceKey class. */
+        public String keyFactoryOwner;
+        public String keyFactoryName;
+        public String keyFactoryDesc;
+        /** {@code Registry#registryKey()} — the ResourceKey of the registry instance. */
+        public String registryKeyOwner;
+        public String registryKeyName;
+        public String registryKeyDesc;
+        /** How far ahead to look for the register call; defaults to 40 instructions. */
+        public int maxDistance;
+        public String capability;
+        public String risk;
+        public String evidence;
+    }
+
+    /**
+     * Inserts one bridge call immediately before a matched call.
+     *
+     * <p>This exists because some fixes are "tell the bridge something before the callee runs",
+     * not "replace the callee". The concrete case: ResourcefulLib evaluates a mod's
+     * {@code Supplier} inside {@code FabricRegistryEntry.of}, and the registry id is sitting in a
+     * local variable at that moment - a bridge can cache it in a context so the lambda that builds
+     * {@code Item.Settings} can key it (runs/p258).
+     *
+     * <p>Stack discipline: the matched call's arguments are already on the stack when the insertion
+     * happens, so the injected sequence must be net-zero. {@code ALOAD slot} pushes the argument and
+     * the bridge call consumes exactly it.
+     */
+    public static final class InsertBeforeCall {
+        public String id;
+        /** The call this inserts before; matched exactly (owner + name + descriptor + opcode). */
+        public String matchOwner;
+        public String matchName;
+        public String matchDesc;
+        public int matchOpcode;
+        /** Local variable slot to push as the single bridge argument. */
+        public int loadLocal = -1;
+        /** How to push it: "aload" (reference) or "iload" (int). */
+        public String loadKind = "aload";
+        public String bridgeClass;
+        public String bridgeMethod;
+        public String bridgeDesc;
+        /**
+         * Extra locals to push, in order, after {@code loadLocal}. Used when the bridge needs more
+         * context than one value (e.g. the registry and the id, so it can derive the key itself).
+         */
+        public List<Integer> loadLocals = new ArrayList<>();
+        /**
+         * When set, the matched call is REPLACED by this bridge instead of merely being preceded by
+         * one. The pushed locals become additional trailing arguments, which is how a callee that
+         * needs context gets it without the caller knowing: `supplier.get()` is not changeable, but
+         * `getWithKey(supplier, registry, id)` is.
+         */
+        public String replaceMethod;
+        public String replaceDesc;
+        /**
+         * Optional scope. Without it an insert rule matches the callee everywhere, which is wrong
+         * when the bridge arguments come from local slots: the same callee in another class has
+         * different locals, and the emitted call would fail verification. Measured on ironchests,
+         * an unscoped Supplier.get rule fired 32 times while exactly one site had
+         * (Registry, Identifier) in locals 0 and 1 (runs/p263).
+         */
+        public String onlyInClass;
+        public String onlyInMethodName;
+        public String onlyInMethodDesc;
+        public String capability;
+        public String risk;
+        public String evidence;
+    }
+
+    /** Owner/name that marks a method as a registration site, used by the constructor split. */
+    public String constructorRegistrationOwner() {
+        for (ConstructorRedirect r : constructorRedirects) {
+            if (r.skipWhenCallsOwner != null) {
+                return r.skipWhenCallsOwner;
+            }
+        }
+        return null;
+    }
+
+    public String constructorRegistrationName() {
+        for (ConstructorRedirect r : constructorRedirects) {
+            if (r.skipWhenCallsName != null) {
+                return r.skipWhenCallsName;
+            }
+        }
+        return null;
+    }
+
+    public final List<InsertBeforeCall> insertBeforeCalls = new ArrayList<>();
+    public final List<RegistrationKey> registrationKeys = new ArrayList<>();
     public String version;
     public String target;
 
@@ -342,6 +472,16 @@ public final class RuleSet {
         if (o.has("mixinStrips")) {
             for (var el : o.getAsJsonArray("mixinStrips")) {
                 rs.mixinStrips.add(new Gson().fromJson(el, MixinStrip.class));
+            }
+        }
+        if (o.has("insertBeforeCalls")) {
+            for (var el : o.getAsJsonArray("insertBeforeCalls")) {
+                rs.insertBeforeCalls.add(new Gson().fromJson(el, InsertBeforeCall.class));
+            }
+        }
+        if (o.has("registrationKeys")) {
+            for (var el : o.getAsJsonArray("registrationKeys")) {
+                rs.registrationKeys.add(new Gson().fromJson(el, RegistrationKey.class));
             }
         }
         return rs;

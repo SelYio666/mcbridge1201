@@ -3,6 +3,77 @@
 This file records what is intentionally not verified in the current environment. It is not a
 claim that these paths work.
 
+## Update 2026-11-04 (Fabric 1.21.4 target)
+
+Work on a second target, Fabric 1.21.4, is in the workspace branch `zcode` and is **static-only**:
+no 1.21.4 client or dedicated server has ever been launched here. Everything below was measured on
+bytecode and on the target stub; nothing is a claim that a mod runs.
+
+### What exists for 1.21.4
+
+- `targets/fabric-1.21.4.json` — profile with a pinned stub (`6c421c2c…`, 8857 classes, all major
+  65), a 106-jar library closure, and six rule files.
+- Rules: `registration-key`, `ironchests-draw`, `ironchests-blit`, `interaction-result`,
+  `blockstate-properties`, `registry-key-context`.
+- Engine abilities added for this target, each with tests or a checker:
+  - `registrationKeys` (insert a key after `Item.Settings` construction), `insertBeforeCalls`
+    (insert/replace around a call, scoped to one class/method), `constructorRedirects` with a
+    "declines methods that register" split, and a `framesAffected` fix for field redirects that
+    change the stack type.
+  - `tools/check_rule_targets.py` — every target-side member a rule names must exist in the target
+    with the exact descriptor. Written after `Registry#registryKey` (`method_30517` → `method_46765`
+    in 1.21.4) slipped through: patch emits calls without checking they resolve.
+  - `tools/check_bridge_structure.py` — asserts the registry-context bridge performs the right
+    calls in the right order, with a context guard and a finally-based restore.
+  - `tools/compare_rule_packages.py` — cross-version reuse: the 1.21.1 rule targets all still exist
+    in 1.21.4; the migration cost is bridges (91 of 119 rules call one), not rule rewrites.
+
+### Measured on the samples
+
+- ironchests 5.0.2 (Fabric): 21 new breaks against 1.21.4 — 6 class-removed, 9 descriptor-changed,
+  6 member-removed. Two of those counts were later corrected (runs/p267/p268):
+  - 2 of the 6 "member-removed" are still present and only changed shape
+    (`method_9559`, `method_26226`); p250 recorded the call-site owner while both are declared on
+    `class_4970`, so a declaration-only lookup called them gone. 4 are genuinely removed.
+  - `method_9559` is therefore descriptor-changed, but it is NOT rule-actionable: the call site is
+    an override plus an `invokespecial` super call, and 1.21.4 REGROUPS the parameters (`Direction`
+    moves from position 2 to 5) rather than appending. That needs a hand port.
+- **No rule-actionable work remains for 1.21.4.** Of the 9 descriptor changes, 8 have rules; the
+  ninth (`class_4309.<init>`) changes the parsing mechanism. Everything else is hand work or needs
+  a running game.
+- The fixture converts and its registration gets the key; ironchests' settings construction goes
+  through the context factory.
+
+### Not verified (needs a 1.21.4 instance)
+
+- Whether the injected registry key is accepted (that `Item.Settings` carries the right
+  `RegistryKey` — constructing `Item.Settings` offline dies in `class_9334.<clinit>`).
+- Whether registration stops throwing in 1.21.4.
+- Anything about rendering: the three draw rules are proven at the bytecode level only.
+- The remaining breaks, all hand work: 3 removed classes (`ItemProperties`,
+  `ClampedItemPropertyFunction`, `MetadataSectionSerializer` — the 1.21.2 item-model rework, not
+  bridgeable), 4 genuinely removed members (`field_11456`, `method_29236`, `method_39281`,
+  `method_24076`), the `method_9559` regroup above, and the `Codec` constructor. For `field_11456`
+  specifically, 1.21.4 reuses its official name for an unrelated `MapCodec`, so a name-based bridge
+  would emit garbage.
+
+### Environment blockers
+
+- No 1.21.4 client or server jar is available here, and `work/` (stubs, bridges, corpora) is not
+  committed, so the 1.21.4 evidence scripts and the two checkers only run on a machine that
+  prepared it. On a clean checkout the ThreadLocal tests skip and the checkers report a missing
+  stub — by design, not as a failure.
+
+### Evidence index
+
+`runs/p243` (profile gate), `p245` (isolation cache), `p246` (fixture), `p247` (delta),
+`p248`/`p258` (registry-key gap and injection point), `p249` (registration rule), `p250` (break
+classification), `p251` (compile closure), `p252`/`p254` (draw bridges and rules), `p253`/`p255`
+(descriptor verdict, corrected by a JVM measurement), `p256` (InteractionResult constants),
+`p257` (deleted-type fields + a frame-recompute bug), `p259` (insert rule), `p260` (withdrawn
+attempt), `p261` (target-member checker), `p262` (stale CLI root cause), `p263` (rule skill split),
+`p264` (ThreadLocal lifetime), `p265` (key-injection boundary), `p266` (cross-version reuse), `p267` (removed-vs-changed reclassification), `p268` (why the last signature change is not mechanical), `p270` (rule-package audit: no leftovers), `p271` (origin rejected the push; bundles prepared).
+
 ## Update 2026-10-28 (documentation encoding)
 
 - The three documents corrupted during p195 (UTF-8 read as cp936 and re-saved) are readable again:
