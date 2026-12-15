@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "p251probe",
+  "version": "0.1.0",
+  "name": "p251 NBT probe",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["probe.ProbeClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15",
+    "minecraft": "1.21.1"
+  }
+}

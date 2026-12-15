@@ -1,0 +1,12 @@
+{
+  "A_without_shim": {
+    "tag": "A",
+    "line": "[00:48:09] [Render thread/INFO]: [STDOUT]: P251PROBE FAIL java.lang.NoSuchMethodError: 'net.minecraft.class_2487 net.minecraft.class_1799.method_7948()'",
+    "exited": true
+  },
+  "B_with_shim": {
+    "tag": "B",
+    "line": "[00:48:22] [Render thread/INFO]: [STDOUT]: P251PROBE OK hasTag=true sameTag=true value=true repr={probe:\"ok\"}",
+    "exited": true
+  }
+}

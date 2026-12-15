@@ -1,20 +1,25 @@
 {
   "schemaVersion": "baseline-lock-1",
-  "generatedAt": "2026-12-16T00:29:11+08:00",
+  "generatedAt": "2026-12-16T00:48:43+08:00",
   "tool": "tools/freeze_baseline.py",
   "what": "The 1.20.1 -> Fabric 1.21.1 conversion frozen as a contract: the rule package, the bridge and converter sources, the pinned target indices, the per-artifact evidence statuses and the declared degradations, each by SHA-256.",
   "not": "Not a support claim and not a test run. Nothing here was executed to produce it except the optional --run-gates read-only checks.",
   "git": {
-    "commit": "3312b0f38ab4347562ab0c3e717507188ae2e21b",
+    "commit": "a4c75d90d13f4a3c1bf5bc40b8555f6f106e8c2f",
     "branch": "master",
     "dirty": true,
     "modifiedFiles": [
-      "runs/p251-api-delta/api-delta.json",
-      "runs/p251-api-delta/api-delta.md",
-      "runs/p251-api-delta/samples.json",
-      "tools/api_delta.py",
+      "runs/p252-nbt-shim/B-latest.log",
+      "runs/p252-nbt-shim/README.md",
+      "runs/p252-nbt-shim/probe.py",
+      "runs/p252-nbt-shim/probe/fabric.mod.json",
+      "runs/p252-nbt-shim/probe/src/probe/ProbeClient.java",
+      "runs/p252-nbt-shim/result.json",
+      "runs/p252-nbt-shim/shim/fabric.mod.json",
+      "runs/p252-nbt-shim/shim/shim.mixins.json",
+      "runs/p252-nbt-shim/shim/src/shim/mixin/NbtShimMixin.java",
       "tools/hash_evidence.py",
-      "uns/p251-api-delta/README.md"
+      "uns/p252-nbt-shim/A-latest.log"
     ],
     "untrackedFiles": [],
     "note": "Recorded, not compared by --check: a worktree is expected to be ahead of the commit it was frozen at. Only inputs.* moving means the frozen contract moved."
@@ -578,7 +583,7 @@
     "tools": {
       "count": 16,
       "present": 16,
-      "packageSha256": "f3a463f18f7a065cbc5e8e015e2aeb0a9d9cef64f5855b72bf56268190686da6",
+      "packageSha256": "242daf5be7e06cd0d24b8128212dd9c80ee2e773dc3bc725aad1398bf5012091",
       "files": [
         {
           "path": "tools/check_hashes.py",
@@ -602,8 +607,8 @@
         },
         {
           "path": "tools/hash_evidence.py",
-          "sha256": "14e4ea053a906b663950ae3e3099fc891926c078a09ceb9c54b0ac325241f3a6",
-          "size": 89103
+          "sha256": "79428c5b40975ca7a43ad26d45ae85da3f894da146d3a11ff6931ebd3f4fb904",
+          "size": 89556
         },
         {
           "path": "tools/release_check.py",
