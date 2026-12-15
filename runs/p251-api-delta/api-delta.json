@@ -1,0 +1,590 @@
+{
+  "families": {
+    "item/nbt/components": {
+      "mods": [
+        "appleskin",
+        "balm",
+        "entityculling",
+        "fallingtree",
+        "ironchests",
+        "lithium",
+        "modmenu",
+        "trashslot",
+        "veinminer"
+      ],
+      "refs": 74,
+      "top": [
+        [
+          "net/minecraft/world/item/ItemStack#method_7948()Lnet/minecraft/class_2487; [missingMember]",
+          14
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7969()Lnet/minecraft/class_2487; [missingMember]",
+          11
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7985()Z [missingMember]",
+          7
+        ],
+        [
+          "net/minecraft/world/item/Item#method_19264()Lnet/minecraft/class_4174; [missingMember]",
+          4
+        ],
+        [
+          "net/minecraft/nbt/ListTag#add(Ljava/lang/Object;)Z [descMismatch]",
+          4
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7953(Lnet/minecraft/class_2487;)Lnet/minecraft/class_2487; [missingMember]",
+          3
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7956(ILnet/minecraft/class_1309;Ljava/util/function/Consumer;)V [descMismatch]",
+          3
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7915(Lnet/minecraft/class_2487;)Lnet/minecraft/class_1799; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7938()Z [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/world/item/enchantment/EnchantmentHelper#method_8222(Lnet/minecraft/class_1799;)Ljava/util/Map; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7980(Lnet/minecraft/class_2487;)V [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/world/item/crafting/Recipe#method_8114()Lnet/minecraft/class_2960; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/world/item/Item#method_7851(Lnet/minecraft/class_1799;Lnet/minecraft/class_1937;Ljava/util/List;Lnet/minecraft/class_1836;)V [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/nbt/NbtUtils#method_10691(Lnet/minecraft/class_2487;)Lnet/minecraft/class_2338; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/nbt/NbtUtils#method_10692(Lnet/minecraft/class_2338;)Lnet/minecraft/class_2487; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7977(Lnet/minecraft/class_2561;)Lnet/minecraft/class_1799; [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/world/item/Item#method_19263()Z [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/world/item/enchantment/Enchantments#field_9131Lnet/minecraft/class_1887; [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/item/ItemStack#method_7978(Lnet/minecraft/class_1887;I)V [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/item/Item#method_7846()Z [missingMember]",
+          1
+        ]
+      ]
+    },
+    "other/unmapped": {
+      "mods": [
+        "appleskin",
+        "entityculling",
+        "fallingtree",
+        "immediatelyfast",
+        "ironchests",
+        "lithium",
+        "modmenu",
+        "veinminer"
+      ],
+      "refs": 65,
+      "top": [
+        [
+          "net/minecraft/class_3193$class_3724# [missingClass]",
+          10
+        ],
+        [
+          "net/minecraft/class_370$class_371# [missingClass]",
+          6
+        ],
+        [
+          "net/minecraft/class_287$class_7433# [missingClass]",
+          5
+        ],
+        [
+          "net/minecraft/commands/arguments/ComponentArgument#method_9281()Lnet/minecraft/class_2178; [descMismatch]",
+          4
+        ],
+        [
+          "net/minecraft/world/effect/MobEffectInstance#method_5579()Lnet/minecraft/class_1291; [descMismatch]",
+          3
+        ],
+        [
+          "net/minecraft/world/inventory/Slot#method_48931(Lnet/minecraft/class_1799;)V [descMismatch]",
+          3
+        ],
+        [
+          "net/minecraft/world/effect/MobEffects#field_5924Lnet/minecraft/class_1291; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/class_370$class_371#field_2218Lnet/minecraft/class_370$class_371; [missingClass]",
+          2
+        ],
+        [
+          "net/minecraft/class_1887$class_1888# [missingClass]",
+          2
+        ],
+        [
+          "net/minecraft/class_1886# [missingClass]",
+          2
+        ],
+        [
+          "net/minecraft/class_2444# [missingClass]",
+          2
+        ],
+        [
+          "net/minecraft/world/effect/MobEffectInstance#<init>(Lnet/minecraft/class_1291;II)V [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/class_60# [missingClass]",
+          2
+        ],
+        [
+          "net/minecraft/world/effect/MobEffects#field_5899Lnet/minecraft/class_1291; [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/effect/MobEffects#field_5920Lnet/minecraft/class_1291; [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/class_1887$class_1888#field_9087Lnet/minecraft/class_1887$class_1888; [missingClass]",
+          1
+        ],
+        [
+          "net/minecraft/class_1886#field_9082Lnet/minecraft/class_1886; [missingClass]",
+          1
+        ],
+        [
+          "net/minecraft/class_1921;method_24049(Ljava/lang/String;Lnet/minecraft/class_293;Lnet/minecraft/class_293$class_5596;IZZLnet/minecraft/class_1921$class_4688;)Lnet/minecraft/class_1921$class_4687# [missingClass]",
+          1
+        ],
+        [
+          "net/minecraft/class_287$class_7433#method_43585()V [missingClass]",
+          1
+        ],
+        [
+          "net/minecraft/class_311#field_34054Lorg/lwjgl/system/MemoryUtil$MemoryAllocator; [missingClass]",
+          1
+        ]
+      ]
+    },
+    "registry/tags/resources": {
+      "mods": [
+        "appleskin",
+        "balm",
+        "entityculling",
+        "fallingtree",
+        "immediatelyfast",
+        "ironchests",
+        "modmenu"
+      ],
+      "refs": 36,
+      "top": [
+        [
+          "net/minecraft/resources/ResourceLocation#<init>(Ljava/lang/String;)V [descMismatch]",
+          28
+        ],
+        [
+          "net/minecraft/core/registries/BuiltInRegistries#field_41176Lnet/minecraft/class_2378; [missingMember]",
+          8
+        ]
+      ]
+    },
+    "render/gui": {
+      "mods": [
+        "appleskin",
+        "balm",
+        "entityculling",
+        "immediatelyfast",
+        "ironchests",
+        "modmenu"
+      ],
+      "refs": 256,
+      "top": [
+        [
+          "com/mojang/blaze3d/vertex/VertexConsumer#method_1344()V [missingMember]",
+          109
+        ],
+        [
+          "com/mojang/blaze3d/vertex/BufferBuilder#method_22912(DDD)Lnet/minecraft/class_4588; [descMismatch]",
+          40
+        ],
+        [
+          "com/mojang/blaze3d/vertex/Tesselator#method_1349()Lnet/minecraft/class_287; [missingMember]",
+          16
+        ],
+        [
+          "com/mojang/blaze3d/vertex/BufferBuilder#method_1328(Lnet/minecraft/class_293$class_5596;Lnet/minecraft/class_293;)V [missingMember]",
+          16
+        ],
+        [
+          "com/mojang/blaze3d/vertex/Tesselator#method_1350()V [missingMember]",
+          13
+        ],
+        [
+          "com/mojang/blaze3d/vertex/BufferBuilder#method_22893()Z [missingMember]",
+          5
+        ],
+        [
+          "net/minecraft/client/resources/model/UnbakedModel#method_4753(Lnet/minecraft/class_7775;Ljava/util/function/Function;Lnet/minecraft/class_3665;Lnet/minecraft/class_2960;)Lnet/minecraft/class_1087; [descMismatch]",
+          4
+        ],
+        [
+          "com/mojang/blaze3d/vertex/VertexConsumer#method_22916(I)Lnet/minecraft/class_4588; [missingMember]",
+          4
+        ],
+        [
+          "net/minecraft/client/renderer/MultiBufferSource#method_22991(Lnet/minecraft/class_287;)Lnet/minecraft/class_4597$class_4598; [descMismatch]",
+          3
+        ],
+        [
+          "com/mojang/blaze3d/vertex/BufferBuilder#method_1326()Lnet/minecraft/class_287$class_7433; [missingMember]",
+          3
+        ],
+        [
+          "com/mojang/blaze3d/vertex/BufferBuilder#<init>(I)V [descMismatch]",
+          3
+        ],
+        [
+          "net/minecraft/client/gui/screens/Screen#field_44669Lnet/minecraft/class_2960; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/client/gui/components/EditBox#method_1865()V [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/client/multiplayer/ClientPacketListener#method_2883(Lnet/minecraft/class_2596;)V [missingMember]",
+          2
+        ],
+        [
+          "com/mojang/blaze3d/vertex/BufferUploader#method_43433(Lnet/minecraft/class_287$class_7433;)V [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/client/gui/components/toasts/SystemToast#<init>(Lnet/minecraft/class_370$class_371;Lnet/minecraft/class_2561;Lnet/minecraft/class_2561;)V [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/client/gui/font/FontSet#field_2247Ljava/util/List; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/client/renderer/MultiBufferSource$BufferSource#<init>(Lnet/minecraft/class_287;Ljava/util/Map;)V [descMismatch]",
+          2
+        ],
+        [
+          "com/mojang/blaze3d/vertex/VertexConsumer#method_23763(Lorg/joml/Matrix3f;FFF)Lnet/minecraft/class_4588; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/client/gui/components/ImageButton#<init>(IIIIIIILnet/minecraft/class_2960;IILnet/minecraft/class_4185$class_4241;Lnet/minecraft/class_2561;)V [descMismatch]",
+          2
+        ]
+      ]
+    },
+    "world/entity/server": {
+      "mods": [
+        "appleskin",
+        "balm",
+        "ironchests",
+        "lithium",
+        "modmenu",
+        "veinminer"
+      ],
+      "refs": 35,
+      "top": [
+        [
+          "net/minecraft/world/entity/player/Player#method_6059(Lnet/minecraft/class_1291;)Z [descMismatch]",
+          3
+        ],
+        [
+          "net/minecraft/server/network/ServerGamePacketListenerImpl#method_14367(Lnet/minecraft/class_2561;)V [missingMember]",
+          3
+        ],
+        [
+          "net/minecraft/world/level/block/entity/BlockEntity#method_38242()Lnet/minecraft/class_2487; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/world/entity/EntityDimensions#field_18067F [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/world/entity/EntityDimensions#field_18068F [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/world/level/pathfinder/WalkNodeEvaluator#method_59(Lnet/minecraft/class_1922;Lnet/minecraft/class_2338$class_2339;Lnet/minecraft/class_7;)Lnet/minecraft/class_7; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/world/level/block/entity/Hopper#method_11262()Lnet/minecraft/class_265; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/world/level/chunk/storage/SectionStorage#<init>(Ljava/nio/file/Path;Ljava/util/function/Function;Ljava/util/function/Function;Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/class_4284;ZLnet/minecraft/class_5455;Lnet/minecraft/class_5539;)V [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/world/entity/raid/Raid#method_16515()Lnet/minecraft/class_1799; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/server/packs/repository/Pack#method_45275(Ljava/lang/String;Lnet/minecraft/class_2561;ZLnet/minecraft/class_3288$class_7680;Lnet/minecraft/class_3264;Lnet/minecraft/class_3288$class_3289;Lnet/minecraft/class_5352;)Lnet/minecraft/class_3288; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/world/entity/player/Player#method_20236(Lnet/minecraft/class_1268;)V [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/world/level/block/entity/BlockEntity#method_38243()Lnet/minecraft/class_2487; [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/level/block/entity/BlockEntity#method_11014(Lnet/minecraft/class_2487;)V [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/level/block/entity/RandomizableContainerBlockEntity#method_11014(Lnet/minecraft/class_2487;)V [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/level/block/entity/RandomizableContainerBlockEntity#method_11007(Lnet/minecraft/class_2487;)V [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/level/storage/DimensionDataStorage#method_17924(Ljava/util/function/Function;Ljava/util/function/Supplier;Ljava/lang/String;)Lnet/minecraft/class_18; [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/world/level/block/entity/RandomizableContainerBlockEntity#method_11289(Lnet/minecraft/class_1657;)V [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/server/level/ChunkHolder#method_16143(Ljava/util/concurrent/CompletableFuture;Ljava/lang/String;)V [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/server/level/PlayerMap#method_14081(JJLnet/minecraft/class_3222;)V [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/server/level/ServerPlayer#method_14246(Lnet/minecraft/class_1923;)V [missingMember]",
+          1
+        ]
+      ]
+    },
+    "network": {
+      "mods": [
+        "appleskin",
+        "balm",
+        "entityculling",
+        "ironchests"
+      ],
+      "refs": 10,
+      "top": [
+        [
+          "net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket#<init>(Lnet/minecraft/class_2960;Lnet/minecraft/class_2540;)V [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/network/chat/Component$Serializer#method_10877(Ljava/lang/String;)Lnet/minecraft/class_5250; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/network/chat/Component$Serializer#method_10867(Lnet/minecraft/class_2561;)Ljava/lang/String; [descMismatch]",
+          2
+        ],
+        [
+          "net/minecraft/network/chat/ComponentContents#field_39004Lnet/minecraft/class_7417; [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/network/protocol/game/ClientboundBlockEntityDataPacket#method_39026(Lnet/minecraft/class_2586;Ljava/util/function/Function;)Lnet/minecraft/class_2622; [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket#<init>(Lnet/minecraft/class_2960;Lnet/minecraft/class_2540;)V [descMismatch]",
+          1
+        ],
+        [
+          "net/minecraft/network/FriendlyByteBuf#method_10794(Lnet/minecraft/class_2487;)Lnet/minecraft/class_2540; [descMismatch]",
+          1
+        ]
+      ]
+    },
+    "data-driven": {
+      "mods": [
+        "ironchests"
+      ],
+      "refs": 13,
+      "top": [
+        [
+          "net/minecraft/advancements/critereon/MinMaxBounds#method_9038()Ljava/lang/Number; [missingMember]",
+          4
+        ],
+        [
+          "net/minecraft/advancements/critereon/LocationPredicate#field_9685Lnet/minecraft/class_2090; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/advancements/critereon/MinMaxBounds#method_9042()Ljava/lang/Number; [missingMember]",
+          2
+        ],
+        [
+          "net/minecraft/advancements/critereon/ItemPredicate#field_9640Lnet/minecraft/class_2073; [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/advancements/Advancement$Builder#method_698()Lcom/google/gson/JsonObject; [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/advancements/critereon/MobEffectsPredicate#field_9709Lnet/minecraft/class_2102; [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/advancements/critereon/EntityFlagsPredicate#field_9581Lnet/minecraft/class_2040; [missingMember]",
+          1
+        ],
+        [
+          "net/minecraft/advancements/critereon/EntityPredicate#field_9599Lnet/minecraft/class_2048; [missingMember]",
+          1
+        ]
+      ]
+    }
+  },
+  "mods": [
+    {
+      "mod": "appleskin",
+      "verdict": "blocked_static",
+      "families": {
+        "render/gui": 12,
+        "item/nbt/components": 5,
+        "network": 2,
+        "registry/tags/resources": 1,
+        "world/entity/server": 1,
+        "other/unmapped": 4
+      }
+    },
+    {
+      "mod": "balm",
+      "verdict": "blocked_static",
+      "families": {
+        "world/entity/server": 1,
+        "item/nbt/components": 4,
+        "render/gui": 2,
+        "registry/tags/resources": 1,
+        "network": 1
+      }
+    },
+    {
+      "mod": "entityculling",
+      "verdict": "blocked_static",
+      "families": {
+        "other/unmapped": 4,
+        "render/gui": 14,
+        "item/nbt/components": 4,
+        "registry/tags/resources": 1,
+        "network": 2
+      }
+    },
+    {
+      "mod": "fabric-language-kotlin",
+      "verdict": "blocked_static",
+      "families": {}
+    },
+    {
+      "mod": "fallingtree",
+      "verdict": "blocked_static",
+      "families": {
+        "other/unmapped": 4,
+        "registry/tags/resources": 2,
+        "item/nbt/components": 5
+      }
+    },
+    {
+      "mod": "immediatelyfast",
+      "verdict": "blocked_static",
+      "families": {
+        "other/unmapped": 12,
+        "render/gui": 14,
+        "registry/tags/resources": 1
+      }
+    },
+    {
+      "mod": "ironchests",
+      "verdict": "blocked_static",
+      "families": {
+        "other/unmapped": 6,
+        "item/nbt/components": 12,
+        "data-driven": 8,
+        "render/gui": 3,
+        "registry/tags/resources": 1,
+        "world/entity/server": 7,
+        "network": 3
+      }
+    },
+    {
+      "mod": "lithium",
+      "verdict": "blocked_static",
+      "families": {
+        "other/unmapped": 1,
+        "item/nbt/components": 2,
+        "world/entity/server": 11
+      }
+    },
+    {
+      "mod": "modmenu",
+      "verdict": "blocked_static",
+      "families": {
+        "other/unmapped": 4,
+        "render/gui": 15,
+        "world/entity/server": 2,
+        "registry/tags/resources": 1,
+        "item/nbt/components": 3
+      }
+    },
+    {
+      "mod": "trashslot",
+      "verdict": "blocked_static",
+      "families": {
+        "item/nbt/components": 2
+      }
+    },
+    {
+      "mod": "veinminer",
+      "verdict": "blocked_static",
+      "families": {
+        "other/unmapped": 1,
+        "item/nbt/components": 1,
+        "world/entity/server": 1
+      }
+    }
+  ]
+}
