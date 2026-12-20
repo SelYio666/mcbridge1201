@@ -29,6 +29,9 @@ jobs:
       - name: Exercise offline snapshot, interruption and restore on temporary directories
         run: python -B tools/test_snapshot.py
 
+      - name: Check world coverage, player deduplication and offline Fabric file matching
+        run: python -B tools/test_inventory.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
