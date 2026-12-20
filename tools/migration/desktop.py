@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import secrets
 
-from . import difference, mods, snapshot
+from . import difference, mods, preflight, snapshot
 from .compare import compare
 from .files import Refused, destination, directory, disjoint, inspect, read_json
 from .world import IDENTIFIER
@@ -120,8 +120,9 @@ def prepare(data, progress):
     plan = {"mode": mode, "source": a, "target": b,
             "hasMods": a["mods"] is not None and b["mods"] is not None,
             "hasWorlds": bool(a["worlds"] and b["worlds"])}
-    if not (plan["hasMods"] or plan["hasWorlds"]):
-        raise Refused("没有可成对比较的内容。请确认两边都有 mods 目录或可读的世界。")
+    plan["hasPreflight"] = bool(a["worlds"] and b["mods"] is not None)
+    if not (plan["hasMods"] or plan["hasWorlds"] or plan["hasPreflight"]):
+        raise Refused("请选择一对模组目录、一对世界，或旧世界与目标 mods 目录。")
     for side in ("sourcePack", "targetPack"):
         value = pack(data.get(side))
         plan[side] = str(value) if value else None
@@ -150,6 +151,9 @@ def validate(plan, data):
         raise Refused("可用空间不足，请更换输出目录")
     if plan["mode"] == "restore":
         return
+    if data.get("preflight") is True:
+        if not plan["hasPreflight"] or data.get("source") not in plan["source"]["worlds"]:
+            raise Refused("请为升级前预警选择旧世界和目标 mods 目录")
     if data.get("worlds") is True:
         if not plan["hasWorlds"]:
             raise Refused("没有可比较的世界")
@@ -161,7 +165,7 @@ def validate(plan, data):
             raise Refused("请填写准确的占位注册名，每行一个")
     if data.get("mods") is True and not plan["hasMods"]:
         raise Refused("两个实例需要各有一个 mods 目录")
-    if data.get("mods") is not True and data.get("worlds") is not True and "workspace" not in plan:
+    if not any(data.get(k) is True for k in ("mods", "worlds", "preflight")) and "workspace" not in plan:
         raise Refused("请选择至少一项检查")
 
 
@@ -186,6 +190,14 @@ def run(plan, data, progress):
         snapshot.verify(job, check_source=source, expect=plan["treeSha256"])
         report["receipt"] = saved
         source = Path(saved["copies"]["baseline"])
+    if data.get("preflight") is True:
+        try:
+            preview = preflight.scan(source / data["source"], target / plan["target"]["mods"], progress)
+            report["preflight"] = {k: preview[k] for k in ("totals", "incomplete", "target")}
+            documents["preflight.html"] = preflight.html(preview)
+            documents["preflight.json"] = as_json(preview)
+        except mods.ERRORS as exc:
+            report["errors"].append("升级前预警未完成。" + explain(exc))
     if data.get("mods") is True:
         progress("核对两个目录的模组文件和版本声明")
         try:

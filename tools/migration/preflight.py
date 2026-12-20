@@ -1,0 +1,152 @@
+"""Read a closed old world against a local Fabric client mod directory. No game or network."""
+from collections import Counter, defaultdict
+from html import escape
+
+from . import files, instance, mods
+from .audit import Audit
+from .difference import GAPS
+from .world import IDENTIFIER
+
+STATUS = {"absent": "未找到同名 ID", "review": "版本或描述待查", "alias": "仅有替代标识",
+          "nested": "仅有内嵌组件", "direct": "有同名声明"}
+NOTES = {
+    "absent": "核对原模组、改名和替代关系。在旧版副本中取出重要物品。",
+    "review": "检查提供者重复、描述缺失和游戏版本要求。",
+    "alias": "替代标识不保证能读取旧数据。请查作者的迁移说明。",
+    "nested": "组件可能未被加载。请复核 Loader 实际选择的版本。",
+    "direct": "仍需确认注册名和数据格式，并在副本中存盘重启。",
+}
+
+
+def providers(folder, progress):
+    paths = instance.inputs(folder)
+    budget = [instance.LIMIT, 2048]
+    found = defaultdict(set)
+    unreadable = skipped = 0
+    for i, path in enumerate(paths, 1):
+        if i == 1 or i % 20 == 0:
+            progress(f"读取目标模组及内嵌组件　{i} / {len(paths)}")
+        _, parts, issue = instance.inspect_jar(path, budget)
+        if issue == "server":
+            skipped += 1
+            continue
+        if issue:
+            unreadable += 1
+        for part in parts:
+            requirements = [value for kind, key, value in part["rules"]
+                            if kind == "depends" and key == "minecraft"]
+            match = any(mods.matches(rule, instance.GAME) == "match" for rule in requirements)
+            status = ("review" if issue else "nested" if part["depth"] else
+                      "direct" if match else "review")
+            found[part["id"]].add((i, status))
+            for alias in part["aliases"]:
+                found[alias].add((i, "review" if issue else "alias"))
+    if paths != instance.inputs(folder):
+        raise files.Refused("目标目录有变化，请关闭同步程序后重新检查")
+    labels = {}
+    for namespace, hits in found.items():
+        kinds = {kind for _, kind in hits}
+        if "direct" in kinds:
+            labels[namespace] = "direct" if len(hits) == 1 else "review"
+        else:
+            labels[namespace] = "review" if "review" in kinds else "alias" if "alias" in kinds else "nested"
+    return labels, {"files": len(paths), "serverOnly": skipped, "unreadable": unreadable,
+                    "declaredIdsAndAliases": len(labels)}
+
+
+def scan(world, target, progress=lambda _: None):
+    world, target = files.directory(world), files.directory(target)
+    files.disjoint(world, target)
+    progress("只读清点旧世界的容器、物品和方块实体")
+    audit = Audit(world, set())
+    if audit.version != 3465:
+        raise files.Refused("升级前预警仅支持 1.20.1 来源世界和 1.21.1 Fabric 目标")
+    declarations, info = providers(target, progress)
+    counts = defaultdict(Counter)
+    blind = invalid = 0
+
+    def row(identifier):
+        nonlocal invalid
+        if not IDENTIFIER.fullmatch(identifier):
+            invalid += 1
+            return None
+        namespace = identifier.partition(":")[0]
+        return None if namespace == "minecraft" else counts[namespace]
+
+    for key, (name, items) in audit.groups.items():
+        if key[0] == "container":
+            holder = row(name)
+            if holder is not None:
+                if items is None:
+                    holder["opaque"] += 1
+                else:
+                    holder["containers"] += 1
+                    holder["heldStacks"] += len(items)
+        for item in items or ():
+            if set(item["flags"]) & {"nested_storage", "storage_network"}:
+                blind += 1
+            owner = row(item["id"])
+            if owner is not None:
+                owner["stacks"] += 1
+                owner["units"] += item["count"]
+    for identifier, number in audit.unknown.items():
+        owner = row(identifier)
+        if owner is not None:
+            owner["opaque"] += number
+
+    rows = []
+    for namespace, values in counts.items():
+        status = declarations.get(namespace, "absent")
+        rows.append({"namespace": namespace, "status": status,
+                     **{k: values[k] for k in ("containers", "heldStacks", "stacks", "units", "opaque")}})
+    rows.sort(key=lambda r: (list(STATUS).index(r["status"]), r["namespace"]))
+    totals = Counter(r["status"] for r in rows)
+    gaps = audit.gaps()
+    incomplete = bool(gaps or blind or invalid or not declarations or info["unreadable"])
+    return {"schema": "mcbridge.preflight/1", "sourceVersion": "1.20.1", "targetVersion": instance.GAME,
+            "target": info, "gaps": gaps, "invalidIds": invalid, "blindStacks": blind,
+            "totals": {k: totals[k] for k in STATUS}, "rows": rows, "incomplete": incomplete,
+            "worldRetention": None, "limits": ["namespace_heuristic", "direct_slots_and_block_entities",
+            "no_plain_blocks_entities_or_private_storage", "no_runtime_or_recovery_verdict"]}
+
+
+def html(report):
+    t, info = report["totals"], report["target"]
+    title = ("暂停升级，先核对缺口" if t["absent"] else
+             "有未核实的记录，请先复查" if report["incomplete"] or any(t[k] for k in STATUS if k != "direct")
+             else "当前范围未见同名缺口，仍需副本验证")
+    rows = []
+    for r in report["rows"]:
+        kind = r["status"]
+        rows.append(f'<tr><th>{escape(r["namespace"])}</th><td>{STATUS[kind]}</td>'
+                    f'<td>{r["containers"]} 个 / {r["heldStacks"]} 堆</td>'
+                    f'<td>{r["stacks"]} 堆 / {r["units"]} 件</td><td>{r["opaque"]}</td>'
+                    f'<td>{NOTES[kind]}</td></tr>')
+    if not rows:
+        rows.append('<tr><td colspan="6">已读记录中没有可列出的非原版命名空间。</td></tr>')
+    gaps = "、".join(f"{GAPS[k][0]} {n}" for k, n in report["gaps"].items()) or "未记录其他扫描异常"
+    warning = ("目标模组描述未读全或没有可识别的客户端声明。请先检查所选目录。"
+               if info["unreadable"] or not info["declaredIdsAndAliases"] else "")
+    return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
+<title>MCBridge · 升级前预警</title><style>
+body{{max-width:1110px;margin:auto;padding:26px 18px;color:#173a39;background:#f5f8f6;font:16px/1.7 system-ui,sans-serif}}
+h1{{font-size:clamp(24px,4vw,34px);margin:12px 0}}header{{border-bottom:2px solid #1b5854;padding-bottom:10px}}
+div{{overflow:auto}}table{{width:100%;border-collapse:collapse;background:white;font-size:15px}}
+td,th{{padding:12px;text-align:left;border-bottom:1px solid #d6e0df;overflow-wrap:anywhere}}
+th{{color:#164d48}}thead th{{background:#164d48;color:white}}td:nth-child(2),strong{{color:#8e361b}}
+td:last-child{{width:29%}}aside{{padding:12px 16px;background:#fff2df;border-left:4px solid #a85121}}
+@media(max-width:740px){{table{{min-width:760px}}}}@media print{{div{{overflow:visible}}table{{min-width:0;font-size:11px}}td,th{{padding:5px}}}}
+</style><header>MCBridge　/　升级前预警　·　1.20.1 → Fabric 1.21.1</header>
+<h1>{title}</h1><aside>未找到同名 ID 的命名空间 <strong>{t["absent"]}</strong> 个，另有 {t["alias"]+t["nested"]+t["review"]} 个需复查。{warning}
+注册名前缀可能与模组 ID 不同。缺口不等于损失，同名也不保证可用。</aside>
+<p>目标目录共 {info["files"]} 个 JAR，跳过仅限服务端的文件 {info["serverOnly"]} 个，描述未读全 {info["unreadable"]} 个。
+仅核对所选目录。替换文件或生成新草稿后，请重新扫描。</p>
+<div><table><thead><tr><th>命名空间</th><th>目标声明</th><th>容器 / 内含物品</th><th>物品堆 / 件数</th>
+<th>未解码方块实体</th><th>建议</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+<p>容器按容器的注册名前缀统计，内含堆数包括原版物品。物品按自己的注册名前缀统计，含直接槽位、随身和末影库存。
+同一堆可能出现在两列，不能相加。未解码方块实体不代表空容器。</p>
+<h2>还需查什么</h2><p>疑似嵌套或网络存储物品 {report["blindStacks"]} 堆，格式不明的标识 {report["invalidIds"]} 条。{gaps}。</p>
+<p>未检查普通方块、实体、内层库存和模组私有存储。此报告列出命名空间，隐藏具体物品名、路径和坐标。
+没有运行游戏或读取目标存档。请保留原件，在独立副本中验证存盘、重启和实际取用。</p></html>"""

@@ -129,11 +129,17 @@ function review(data) {
         : "将比较顶层 JAR。没有双端整合包清单时，同名文件只列为候选。"));
       body.append(group);
     } else body.append(node("p","未找到成对的 mods 目录，本次跳过模组检查。"));
+    if (data.hasPreflight) {
+      const group=option("usePreflight","升级前预警 · 旧世界对照目标模组",!data.hasWorlds);
+      group.append(node("p","适用于 1.20.1 旧世界和 Fabric 1.21.1 目标。只读所选目录，报告列出模组命名空间，不含具体物品名和坐标。"));
+      body.append(group);
+    }
+    if (data.hasPreflight || data.hasWorlds) body.append(worldPicker("source","旧版世界"));
     if (data.hasWorlds) {
       const group = option("useWorlds","比较物品与库存",true);
       const worldBox = node("div");
       const pair = node("div",undefined,"pair");
-      pair.append(worldPicker("source","旧版世界"),worldPicker("target","目标世界"));
+      pair.append(worldPicker("target","目标世界"));
       const details = node("details");
       const marker = node("textarea"), label = node("label","已核实的占位注册名，每行一个");
       marker.id = label.htmlFor = "markers"; marker.rows = 2;
@@ -146,7 +152,7 @@ function review(data) {
       group.append(worldBox);
       group.querySelector("input").onchange = e => {worldBox.hidden = !e.target.checked;};
       body.append(group);
-    } else body.append(node("p","未找到成对的世界，本次只检查模组目录。"));
+    } else if (!data.hasPreflight) body.append(node("p","未找到成对的世界，本次只检查模组目录。"));
   }
   if (data.space) {
     const group = node("div",undefined,"group");
@@ -341,6 +347,17 @@ function done(result, files) {
     }
     box.append(bar);area.append(box);
   }
+  if (result.preflight) {
+    const w=result.preflight,t=w.totals,box=node("section",undefined,"sheet");
+    const message = t.absent ? "暂停升级。先核对缺少同名声明的命名空间和旧档中的物品。"
+      : w.incomplete || t.alias+t.nested+t.review ? "有未核实的记录，请先查阅报告。" : "已读范围未见同名缺口，仍需在副本中验证。";
+    box.append(node("h2","升级前预警"),node("p",message,"notice"),
+      numbers([["未见同名 ID",t.absent,true],["待核对",t.alias+t.nested+t.review,true],["有同名声明",t.direct]]),
+      node("p","按命名空间计数，不能推算物品损失。仅覆盖所选目录，更换目标文件后请重查。"));
+    if (w.incomplete) box.append(node("p","有未读全的文件或未覆盖内容，请查看报告。","notice"));
+    box.append(links(files,"preflight"));
+    area.append(box);
+  }
   if (result.world) {
     const w=result.world, t=w.totals, box=node("section",undefined,"sheet");
     box.append(node("h2","存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"),
@@ -423,6 +440,7 @@ $("setup").onsubmit = e => {
 $("review").onsubmit = e => {
   e.preventDefault();
   const data = {ticket:plan.ticket,worlds:!!$("useWorlds")?.checked,mods:!!$("useMods")?.checked};
+  if ($("usePreflight")?.checked) Object.assign(data,{preflight:true,source:$("sourceWorld").value});
   if(data.worlds) Object.assign(data,{source:$("sourceWorld").value,target:$("targetWorld").value,
     local:$("local").checked,markers:$("markers").value.split(/\s+/).filter(Boolean)});
   submit("run",data);
