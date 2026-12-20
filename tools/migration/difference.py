@@ -75,6 +75,43 @@ def inner_html(delta):
     return f'<section><b>{title}</b><p>{h(" ".join(notes))}</p><ul>{"".join(lines)}</ul></section>'
 
 
+def backpack_html(record):
+    def show(side, item):
+        if side == "current" and record["state"] == "legacy_only":
+            return "未见新版字段"
+        if record[side] is None:
+            return "无法解码"
+        if item is None:
+            return "此格无记录"
+        return f'{item.get("id", "物品")} × {item["count"]}'
+
+    old, new = record["legacy"], record["current"]
+    path = " → ".join(map(str, record["path"]))
+    notes = ["旧字段无法解码" if old is None else f"旧字段 {old} 堆"]
+    if record["state"] == "legacy_only":
+        notes.append("未见新版字段")
+    elif new is None:
+        notes.append("新版字段无法解码")
+    elif not new:
+        notes.append("新版主仓记录为空")
+    else:
+        notes.append(f"新版字段 {new} 堆")
+    if old and new and record["overlap"] == 0:
+        notes.append("槽位不重叠，仍不可合并")
+    lines = []
+    for row in record["rows"]:
+        label = f'内槽 {row["slot"]}'
+        if row["changes"]:
+            label += " · 同格不同 · " + "、".join(LABELS[k] for k in row["changes"])
+        elif row["legacy"] and row["current"]:
+            label += " · 仅标识和数量相同"
+        cells = "".join(f'<div><small>{caption}</small>{h(show(side, row[side]))}</div>'
+                        for side, caption in (("legacy", "旧字段"), ("current", "新版字段")))
+        lines.append(f'<b>{h(label)}</b><div class="pair">{cells}</div>')
+    return (f'<section><b>目标背包 · 槽 {h(path)}</b><p>{h(" · ".join(notes))}</p>'
+            f'{"".join(lines)}</section>')
+
+
 def row_html(row):
     status = row["status"]
     label = f"{row['ref']} · {GROUP[row['group']]}"
@@ -93,7 +130,8 @@ def row_html(row):
             f'<strong>{STATUS[status]}</strong></div><h3>{h("、".join(changes) or "未发现所查字段差异")}</h3>'
             f'<div class="pair"><div><small>来源</small>{h(left)}</div>'
             f'<div><small>目标</small>{h(right)}</div></div>{inner_html(row.get("inner"))}'
-            f'<p>{h(row["action"])}</p>{local}</article>')
+            + "".join(map(backpack_html, row.get("backpackRecords", ())))
+            + f'<p>{h(row["action"])}</p>{local}</article>')
 
 
 def observations(record, caption, local):
@@ -140,10 +178,13 @@ def html(report):
                '<p>这些位置计入未核实。请保留原档，检查缺失的模组和物品去向。无法据此判定永久损失。</p></section>'
                if count else "")
     if report.get("legacyConflicts"):
+        different = report.get("conflictingSlots", 0)
+        detail = f"<p>同格不同 · {different} 个内槽的物品标识或数量不同。</p>" if different else ""
         warning += (f'<section class="risk"><b>暂停升级 · {report["legacyConflicts"]} 个外槽发现旧背包库存字段</b>'
-                    '<p>请检查下方旧字段残留或新旧并存的记录，在副本中验证能否取出。不要直接合并或覆盖。</p></section>')
+                    f'{detail}<p>下方背包对照的两列均来自目标存档。只核对标识和数量，不验证附魔或可用性。'
+                    '请在副本中验证能否取出。不要直接合并或覆盖。</p></section>')
     ordered = sorted(report["rows"], key=lambda row: ("target_air" not in row["flags"],
-                                                      row.get("inner", {}).get("target") not in ("legacy_only", "dual"),
+                                                      not row.get("backpackRecords"),
                                                       list(STATUS).index(row["status"])))
     rows = "".join(map(row_html, ordered)) or "<p>没有可列出的库存。请核对输入目录和缺读范围。</p>"
     marker_count = len(report["placeholderRules"]) if local else report["placeholderRules"]

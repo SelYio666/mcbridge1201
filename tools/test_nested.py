@@ -139,6 +139,109 @@ class NestedTest(unittest.TestCase):
                 self.assertIn("暂停升级", difference.html(report))
                 self.assertNotIn("demo:amber", json.dumps(report))
 
+    def records(self, obj, *, local=False, wrap=False):
+        left = bag()
+        if wrap:
+            left["Slot"] = obj["Slot"] = 9
+            left, obj = box([left]), box([obj], True)
+        make(self.old, 3465, chunk(contents=[left]))
+        make(self.new, 3955, target(obj))
+        report = compare(self.old, self.new, local=local)
+        row, = report["rows"]
+        self.assertEqual(row["status"], "unverified")
+        self.assertEqual(report["legacyConflicts"], 1)
+        self.assertIn("暂停升级", row["action"])
+        result, = row["backpackRecords"]
+        return report, result
+
+    def test_legacy_inventory_is_visible_but_current_field_is_absent(self):
+        report, record = self.records(fixtures()[1][1])
+        self.assertEqual((record["legacy"], record["current"]), (1, None))
+        self.assertEqual(record["rows"][0]["legacy"], {"count": 23})
+        self.assertIn("未见新版字段", difference.html(report))
+        self.assertNotIn("diamond", json.dumps(report)+difference.html(report))
+
+    def test_dual_disjoint_does_not_cancel_a_warning(self):
+        report, record = self.records(fixtures()[2][1])
+        self.assertEqual(record["overlap"], 0)
+        self.assertEqual(report["conflictingSlots"], 0)
+        self.assertEqual([r["slot"] for r in record["rows"]], [0, 5])
+        self.assertIn("槽位不重叠", difference.html(report))
+
+    def test_same_slot_detects_both_changes_and_redacts(self):
+        obj = fixtures()[2][1]
+        rows = obj["components"][nested.MAIN]
+        rows[0]["item"], rows[5]["item"] = rows[5]["item"], {}
+        public, record = self.records(obj)
+        self.assertEqual(public["conflictingSlots"], 1)
+        self.assertEqual(record["rows"][0]["changes"], ["id", "count"])
+        self.assertNotIn("demo:amber", difference.html(public)+json.dumps(public))
+        private, rec = self.records(obj, local=True)
+        self.assertEqual(rec["rows"][0]["current"]["id"], "demo:amber")
+        self.assertIn("minecraft:diamond", difference.html(private))
+        self.assertIn("同格不同", difference.html(public))
+
+    def test_local_evidence_has_stable_custom_field_order(self):
+        obj = fixtures()[2][1]
+        report, _ = self.records(obj, local=True)
+        for side in ("before", "after"):
+            custom = report["rows"][0][side]["fields"]["custom"]
+            self.assertGreater(len(custom), 1)
+            self.assertEqual(list(custom), sorted(custom))
+
+    def test_matching_id_count_still_unverified(self):
+        obj = fixtures()[2][1]
+        rows = obj["components"][nested.MAIN]
+        rows[5]["item"] = {}
+        rows[0]["item"] = {"id": "minecraft:diamond", "count": 23}
+        report, record = self.records(obj)
+        self.assertEqual((record["overlap"], report["conflictingSlots"]), (1, 0))
+        self.assertEqual(record["rows"][0]["changes"], [])
+        self.assertEqual(report["inner"]["unknown"], 1)
+
+    def test_explicit_current_empty_separate_from_missing(self):
+        obj = fixtures()[2][1]
+        obj["components"][nested.MAIN][5]["item"] = {}
+        report, rec = self.records(obj)
+        self.assertEqual((rec["legacy"], rec["current"]), (1, 0))
+        self.assertIn("新版主仓记录为空", difference.html(report))
+
+    def test_malformed_either_side_keeps_other_readings(self):
+        for bad in ("legacy", "current"):
+            obj = fixtures()[2][1]
+            if bad == "legacy":
+                obj["components"]["minecraft:custom_data"]["Inventory"]["Items"].pop()
+            else:
+                obj["components"][nested.MAIN][5]["slot"] = 6
+            report, rec = self.records(obj)
+            self.assertIsNone(rec[bad])
+            self.assertIsNone(rec["overlap"])
+            self.assertEqual(len(rec["rows"]), 1)
+            self.assertIn("无法解码", difference.html(report))
+
+    def test_nested_record_triggers_top_level_warning(self):
+        report, rec = self.records(fixtures()[2][1], wrap=True)
+        self.assertEqual(rec["path"], [0, 9])
+        self.assertIn("0 → 9", difference.html(report))
+
+    def test_unpaired_target_still_reports_bag_without_inferring_source(self):
+        make(self.old, 3465, dict(chunk(), block_entities=[]))
+        make(self.new, 3955, target(fixtures()[2][1]))
+        report = compare(self.old, self.new)
+        row, = [r for r in report["rows"] if "source_not_found" in r["flags"]]
+        self.assertIsNone(row["slot"])
+        self.assertEqual(row["backpackRecords"][0]["path"], [0])
+        self.assertEqual(row["status"], "unverified")
+
+    def test_two_nested_records_count_one_outer_slot(self):
+        b1, b2 = fixtures()[2][1], fixtures()[1][1]
+        b2["Slot"] = 1
+        make(self.old, 3465, chunk(contents=[stack(1)]))
+        make(self.new, 3955, target(box([b1, b2], True)))
+        report = compare(self.old, self.new)
+        self.assertEqual(report["legacyConflicts"], 1)
+        self.assertEqual([r["path"] for r in report["rows"][0]["backpackRecords"]], [[0, 0], [0, 1]])
+
     def test_same_and_removed_inner_stacks_and_placeholders(self):
         make(self.old, 3465, chunk(contents=[box([pick()])]))
         for items, expected in [([pick(True)], "aligned"), ([], "changed")]:

@@ -384,6 +384,7 @@ function done(result, files) {
                ["目标新增",t.added],["已查字段相符",t.aligned]]));
       if (w.stockedAtAir) box.append(node("p","暂停升级。目标中有 "+w.stockedAtAir+" 处原有物品的容器位置已读到空气，计入未核实。请保留原档并核对物品去向。","notice"));
       if (w.legacyConflicts) box.append(node("p","暂停升级。目标有 "+w.legacyConflicts+" 个外槽保留旧背包库存字段，请先复核，不要直接写回。","notice"));
+      if (w.conflictingSlots) box.append(node("p","同格不同 · "+w.conflictingSlots+" 个内槽的新旧记录在物品标识或数量上不同。请查看目标背包的两份记录，不能相加。","notice"));
       if (w.inner.changed || w.inner.aligned || w.inner.unknown) {
         box.append(node("h3","内层主仓 · 按外层槽位计"),
           numbers([["有差异",w.inner.changed,true],["未核实",w.inner.unknown,true],["已查字段相符",w.inner.aligned]]),

@@ -43,6 +43,28 @@ def unpack(raw, modern, bag):
     return stacks
 
 
+def bag_rows(props, modern):
+    if modern:
+        size = props.get("travelersbackpack:storage_slots")
+        if type(size) is not int or size != 27:
+            raise ValueError()
+        return props[MAIN]
+    inventory = compound(props["Inventory"])
+    if (any(type(x) is not int for x in (props.get("StorageSlots"), inventory.get("Size"), props.get("Tier")))
+            or props["StorageSlots"] != 27 or inventory["Size"] != 27 or props["Tier"] != 0 or MAIN in props):
+        raise ValueError()
+    return inventory["Items"]
+
+
+def side(props, modern):
+    """Read identifiers and counts only. Never mix these records with usable inventory."""
+    try:
+        stacks = unpack(bag_rows(props, modern), modern, True)
+        return {s["slot"]: s for s in slots(stacks, range(27), 3955 if modern else 3465)}
+    except (KeyError, ValueError, TypeError, RecursionError):
+        return None
+
+
 def read(obj, version, placeholders, depth=0):
     name = obj["id"]
     bag = name == BAG
@@ -59,11 +81,10 @@ def read(obj, version, placeholders, depth=0):
         if modern:
             custom = compound(props.get("minecraft:custom_data", {}))
             if bag and "Inventory" in custom:
-                return {"state": "dual" if MAIN in props else "legacy_only"}
+                return {"state": "dual" if MAIN in props else "legacy_only",
+                        "legacy": side(custom, False), "current": side(props, True) if MAIN in props else None}
             if bag:
-                if type(props.get("travelersbackpack:storage_slots")) is not int or props["travelersbackpack:storage_slots"] != 27:
-                    raise ValueError()
-                raw = props[MAIN]
+                raw = bag_rows(props, True)
             else:
                 block = compound(props.get("minecraft:block_entity_data", {}))
                 if ("LootTable" in block or "Items" in block or "BlockEntityTag" in custom
@@ -71,11 +92,7 @@ def read(obj, version, placeholders, depth=0):
                     raise ValueError()
                 raw = props["minecraft:container"]
         elif bag:
-            inventory = compound(props["Inventory"])
-            if (any(type(x) is not int for x in (props.get("StorageSlots"), inventory.get("Size"), props.get("Tier")))
-                    or props["StorageSlots"] != 27 or inventory["Size"] != 27 or props["Tier"] != 0 or MAIN in props):
-                raise ValueError()
-            raw = inventory["Items"]
+            raw = bag_rows(props, False)
         else:
             block = compound(props["BlockEntityTag"])
             if "LootTable" in block or block.get("id", "minecraft:shulker_box") != "minecraft:shulker_box":

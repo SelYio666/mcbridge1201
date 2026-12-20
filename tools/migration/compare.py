@@ -4,6 +4,7 @@ from collections import Counter
 from .attributes import risks
 from .audit import Audit
 from .files import Refused, directory, disjoint
+from .nested import walk
 from .world import CONTAINERS, IDENTIFIER
 
 FIELDS = ("name", "damage", "enchants", "stored", "custom")
@@ -105,6 +106,34 @@ def compare_inner(left, right, local):
     return result
 
 
+def backpack_record(store, path, local):
+    """Two independent fields on the target item, never a source/target comparison."""
+    def describe(item):
+        if item is None:
+            return None
+        return {k: item[k] for k in (("id", "count") if local else ("count",))}
+
+    old, new = store["legacy"], store["current"]
+    result = {"path": list(path), "state": store["state"],
+              "legacy": len(old) if old is not None else None,
+              "current": len(new) if new is not None else None,
+              "overlap": len(old.keys() & new.keys()) if old is not None and new is not None else None,
+              "rows": []}
+    for slot in sorted((old or {}).keys() | (new or {}).keys()):
+        a, b = (old or {}).get(slot), (new or {}).get(slot)
+        changes = [k for k in ("id", "count") if a and b and a[k] != b[k]]
+        result["rows"].append({"slot": slot, "legacy": describe(a), "current": describe(b), "changes": changes})
+    return result
+
+
+def target_records(items, local):
+    for root in items:
+        for path, item in walk(root):
+            store = item.get("inner")
+            if store and store["state"] in ("legacy_only", "dual"):
+                yield backpack_record(store, (root["slot"], *path), local)
+
+
 def compare_group(key, old, new):
     a, b = old.groups.get(key), new.groups.get(key)
     flags = set()
@@ -196,8 +225,14 @@ def compare(source, target, *, placeholders=(), local=False):
             if inside is not None:
                 row["inner"] = inside
                 row["action"] = "主仓与外层分开判断。请在副本打开并试取物品，保存重启后复查。"
-                if inside["target"] in ("legacy_only", "dual"):
-                    row["action"] = "暂停升级。先保留旧档，核对旧字段与实际主仓，避免写回覆盖。"
+            # Inspect target records even if the source item moved or the group cannot be paired.
+            targets = [right] if right else []
+            if slot is None and last:
+                targets = last[1] or []
+            records = list(target_records(targets, local))
+            if records:
+                row["backpackRecords"] = records
+                row["action"] = "暂停升级。先保留旧档，核对旧字段与实际主仓，避免写回覆盖。"
             if slot is None:
                 row["observedStackCounts"] = [len(r[1]) if r and r[1] is not None else None
                                               for r in (first, last)]
@@ -209,12 +244,14 @@ def compare(source, target, *, placeholders=(), local=False):
         if first and group_checked:
             coverage[group]["checked"] += 1
     source_info, target_info = summary(old, local), summary(new, local)
+    records = [(row["ref"], store) for row in rows for store in row.get("backpackRecords", ())]
     return {"schema": "mcbridge.compare/1", "mode": "local" if local else "redacted",
             "source": source_info, "target": target_info, "seedCheck": "same" if known_seeds else "unknown",
             "placeholderRules": sorted(set(placeholders)) if local else len(set(placeholders)),
             "totals": {name: counts[name] for name in ACTIONS}, "coverage": coverage,
             "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
-            "legacyConflicts": sum(r.get("inner", {}).get("target") in ("legacy_only", "dual") for r in rows),
+            "legacyConflicts": len({(ref, store["path"][0]) for ref, store in records}),
+            "conflictingSlots": sum(bool(r["changes"]) for _, store in records for r in store["rows"]),
             "inner": {k: sum(r.get("inner", {}).get("state") == k for r in rows)
                       for k in ("aligned", "changed", "unknown")},
             "rows": rows, "scope": "observed_direct_slots_only", "worldRetention": None,

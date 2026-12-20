@@ -223,6 +223,7 @@ def run(plan, data, progress):
             report["world"] = {"mode": diff["mode"], "totals": diff["totals"],
                                "stockedAtAir": diff["stockedAtAir"], "inner": diff["inner"],
                                "legacyConflicts": diff["legacyConflicts"],
+                               "conflictingSlots": diff["conflictingSlots"],
                                "gaps": [diff[k]["gaps"] for k in ("source", "target")]}
             documents["world.html"] = difference.html(diff)
             documents["world.json"] = as_json(diff)

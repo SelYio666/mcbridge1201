@@ -130,6 +130,8 @@ def attributes(stack, version, placeholders):
             handled.add("display")
         for key in props.keys() - handled:
             extra[("component:" if modern else "data:") + key] = custom_field(props, key)
+        # Set iteration depends on the process hash seed. Keep local evidence reproducible.
+        values["custom"] = dict(sorted(extra.items()))
     except (ValueError, RecursionError):
         flags.add("malformed_fields")
         values = {}
