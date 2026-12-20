@@ -131,6 +131,42 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(r["totals"]["aligned"], 0)
         self.assertEqual(r["coverage"]["sourceStacks"]["checked"], 0)
 
+    def test_missing_stocked_container_with_confirmed_air_is_prominent(self):
+        data = target()
+        data["block_entities"] = []
+        data["sections"] = [{"Y": 4, "block_states": {"palette": [{"Name": "minecraft:air"}]}}]
+        make(self.right, 3955, data)
+        for local in (False, True):
+            report = self.result(local=local)
+            row, = report["rows"]
+            self.assertEqual(report["stockedAtAir"], 1)
+            self.assertEqual(row["status"], "unverified")
+            self.assertEqual(row["flags"], ["group_not_found", "target_air"])
+            self.assertEqual(row["observedStackCounts"], [1, None])
+            self.assertIn("暂停升级", row["action"])
+            self.assertIn("1 处原有物品的容器位置已读到空气", html(report))
+            self.assertIsNone(report["worldRetention"])
+            self.assertEqual(report["coverage"]["sourceStacks"]["checked"], 0)
+        self.assertEqual(self.result(placeholders=["minecraft:air"])["stockedAtAir"], 0)
+
+    def test_missing_or_stale_evidence_cannot_claim_air(self):
+        for name, version, missing, empty in [
+                (None, 3955, True, False), ("minecraft:stone", 3955, True, False),
+                ("minecraft:air", 3465, True, False), ("minecraft:air", 3955, False, False),
+                ("minecraft:air", 3955, True, True)]:
+            with self.subTest(name=name, version=version, missing=missing, empty=empty):
+                make(self.left, 3465, chunk(contents=[] if empty else [pick()]))
+                data = dict(target(), DataVersion=version)
+                if missing:
+                    data["block_entities"] = []
+                if name:
+                    data["sections"] = [{"Y": 4, "block_states": {"palette": [{"Name": name}]}}]
+                make(self.right, 3955, data)
+                report = self.result()
+                self.assertEqual(report["stockedAtAir"], 0)
+                self.assertNotIn("target_air", report["rows"][0]["flags"])
+                self.assertNotIn("处原有物品的容器位置已读到空气", html(report))
+
     def test_packed_palette_references_exact_cell(self):
         raw = bytearray(2048)
         struct.pack_into(">Q", raw, 0, 16)

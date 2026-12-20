@@ -203,6 +203,7 @@ def run(plan, data, progress):
             diff = compare(source / data["source"], target / data["target"],
                            placeholders=data.get("markers", []), local=data.get("local") is True)
             report["world"] = {"mode": diff["mode"], "totals": diff["totals"],
+                               "stockedAtAir": diff["stockedAtAir"],
                                "gaps": [diff[k]["gaps"] for k in ("source", "target")]}
             documents["world.html"] = difference.html(diff)
             documents["world.json"] = as_json(diff)

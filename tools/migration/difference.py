@@ -7,6 +7,7 @@ STATUS = {"placeholder": "占位", "changed": "有差异", "unverified": "未核
 GROUP = {"container": "容器", "Inventory": "随身库存", "EnderItems": "末影库存",
          "sourceStacks": "源侧物品堆"}
 LABELS = {
+    "target_air": "目标原位置已读到空气",
     "name": "名称", "damage": "损耗", "enchants": "附魔", "stored": "书本附魔",
     "custom": "自定义字段", "count": "数量", "id": "物品标识", "new_here": "此槽新增",
     "not_here": "原槽未见", "chunk_not_read": "未读到对应区块", "old_chunk": "区块仍是其他版本",
@@ -110,7 +111,12 @@ def html(report):
     for key, item in report["coverage"].items():
         value = f'{item["checked"]} / {item["observed"]}' if item["observed"] else "无可计项"
         coverage.append(f'<span>{GROUP[key]}　<b>{value}</b></span>')
-    ordered = sorted(report["rows"], key=lambda row: list(STATUS).index(row["status"]))
+    count = report.get("stockedAtAir", 0)
+    warning = (f'<section class="risk"><b>暂停升级 · {count} 处原有物品的容器位置已读到空气</b>'
+               '<p>这些位置计入未核实。请保留原档，检查缺失的模组和物品去向。无法据此判定永久损失。</p></section>'
+               if count else "")
+    ordered = sorted(report["rows"], key=lambda row: ("target_air" not in row["flags"],
+                                                      list(STATUS).index(row["status"])))
     rows = "".join(map(row_html, ordered)) or "<p>没有可列出的库存。请核对输入目录和缺读范围。</p>"
     marker_count = len(report["placeholderRules"]) if local else report["placeholderRules"]
     seed = "种子相同仍无法证明世界同源" if report["seedCheck"] == "same" else "无法核对种子"
@@ -121,6 +127,7 @@ def html(report):
 <title>MCBridge · 存档差异</title><style>{CSS}</style></head>
 <body><main><header><b>MCBridge</b><span>{mode}</span></header>
 <h1>存档中哪些物品变了？</h1>
+{warning}
 <p>按原位置和槽位对照两份离线副本。{seed}，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
 <nav aria-label="按结果筛选">{''.join(buttons)}</nav>
 <p class="scope">下列比例只针对来源里已枚举的库存和物品堆。查到差异也算完成核对。全世界资产总量未知，无法给出保留率。</p>
@@ -144,6 +151,7 @@ button{font:inherit;font-size:14px;color:inherit;padding:7px 12px;background:whi
 button[aria-pressed=true]{background:#163f42;color:white;border-color:#163f42}
 .counts{justify-content:space-between;background:#e1eee9;padding:13px 18px;border-radius:9px;font-size:14px}
 article,section{min-width:0;background:white;border:1px solid #d0dfdb;border-radius:10px;padding:16px 20px;margin-top:12px}
+section.risk{background:#fff4eb;border-left:5px solid #a9321d;color:#792611}.risk p{margin-bottom:0}
 strong,.gaps b{color:#895712}article[data-status=changed] strong,article[data-status=placeholder] strong{color:#a9321d}
 article[data-status=aligned] strong{color:#006353}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pair>div{min-width:0;padding:10px 12px;background:#f4f7f7;border-radius:6px}small{display:block;color:#506d69}

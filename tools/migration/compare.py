@@ -91,6 +91,10 @@ def compare_group(key, old, new):
                 flags.update(risks(value) - {"nested_storage"})
                 if value in new.placeholders:
                     flags.add("placeholder")
+        # A missing block entity alone does not establish what replaced the container.
+        if (not flags and a and a[1] and not b
+                and state in ("minecraft:air", "minecraft:cave_air", "minecraft:void_air")):
+            flags.add("target_air")
         if a and b and a[0] != b[0]:
             flags.add("container_changed")
         if b and state:
@@ -155,6 +159,8 @@ def compare(source, target, *, placeholders=(), local=False):
             row = {"ref": reference, "group": group, "slot": slot, "status": status,
                    "changes": fields, "flags": sorted(flags), "action": ACTIONS[status],
                    "before": details(left, local), "after": details(right, local)}
+            if "target_air" in flags:
+                row["action"] = "暂停升级，保留原档。在副本核对内容模组是否缺失、物品是否移位，再决定是否继续。"
             if slot is None:
                 row["observedStackCounts"] = [len(r[1]) if r and r[1] is not None else None
                                               for r in (first, last)]
@@ -170,6 +176,7 @@ def compare(source, target, *, placeholders=(), local=False):
             "source": source_info, "target": target_info, "seedCheck": "same" if known_seeds else "unknown",
             "placeholderRules": sorted(set(placeholders)) if local else len(set(placeholders)),
             "totals": {name: counts[name] for name in ACTIONS}, "coverage": coverage,
+            "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
             "rows": rows, "scope": "observed_direct_slots_only", "worldRetention": None,
             "limits": ["static_only", "hidden_runtime_placeholders", "unscanned_private_storage",
                        "no_world_identity_proof", "no_gameplay_guarantee"]}

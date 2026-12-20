@@ -346,7 +346,8 @@ function done(result, files) {
     box.append(node("h2","存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"),
       numbers([["有差异",t.changed,true],["占位",t.placeholder,true],["未核实",t.unverified,true],
                ["目标新增",t.added],["已查字段相符",t.aligned]]));
-    if (w.gaps.some(x=>Object.keys(x).length)) box.append(node("p","有未覆盖范围，请查看报告底部的读取明细。","notice"));
+      if (w.stockedAtAir) box.append(node("p","暂停升级。目标中有 "+w.stockedAtAir+" 处原有物品的容器位置已读到空气，计入未核实。请保留原档并核对物品去向。","notice"));
+      if (w.gaps.some(x=>Object.keys(x).length)) box.append(node("p","有未覆盖范围，请查看报告底部的读取明细。","notice"));
     box.append(node("p","计数单位为槽位或整组记录。相符项不能证明整个存档安全。"),links(files,"world"));
     area.append(box);
   }
