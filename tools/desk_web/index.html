@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>MCBridge · 迁移体检</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/desk.css">
+<script src="/desk.js" defer></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>MCBridge</div>
+  <nav aria-label="工具"><button id="check" aria-pressed="true">迁移体检</button><button id="restore" aria-pressed="false">恢复备份</button></nav>
+  <div class="system"><span id="connection">正在连接</span><button id="exit">退出工具</button></div>
+</div></header>
+<main class="wrap">
+  <div class="hero">
+    <div><div class="eyebrow">MINECRAFT JAVA　 /　 1.20.1 → 1.21.1</div>
+      <h1 id="title" tabindex="-1">核对升级前后的变化</h1>
+      <p id="subtitle">选择两个已有的游戏目录，检查模组缺口和存档里的物品差异。</p>
+    </div>
+    <canvas width="740" height="318" id="scene" aria-hidden="true"></canvas>
+  </div>
+  <ol id="steps" aria-label="操作进度"><li>选择目录</li><li>确认范围</li><li>查看结果</li></ol>
+  <div id="warning" role="alert" hidden></div>
+  <form id="setup" class="layout">
+    <section class="sheet">
+      <div id="instances">
+        <h2>游戏目录</h2>
+        <p>可选含 mods 或 saves 的实例目录，也可直接选择两个世界目录。</p>
+        <div class="field">
+          <label for="source">旧版目录 <small>来源</small></label>
+          <div class="path"><input id="source" autocomplete="off" spellcheck="false" placeholder="请选择或粘贴旧版实例路径"><button type="button" data-pick="source" aria-label="浏览旧版目录">浏览…</button></div>
+        </div>
+        <div class="field">
+          <label for="target">目标目录 <small>升级后</small></label>
+          <div class="path"><input id="target" autocomplete="off" spellcheck="false" placeholder="请选择或粘贴目标实例路径"><button type="button" data-pick="target" aria-label="浏览目标目录">浏览…</button></div>
+        </div>
+        <details id="packs">
+          <summary>匹配整合包清单 <small>可选</small></summary>
+          <p>提供两端的 .mrpack，才能按项目和文件哈希确认原生匹配。未提供时只列候选和缺口。</p>
+          <div class="field"><label for="sourcePack">旧版清单</label>
+            <div class="path"><input id="sourcePack" placeholder="1.20.1 .mrpack"><button type="button" data-pick="sourcePack" aria-label="浏览旧版清单">浏览…</button></div></div>
+          <div class="field"><label for="targetPack">目标清单</label>
+            <div class="path"><input id="targetPack" placeholder="1.21.1 .mrpack"><button type="button" data-pick="targetPack" aria-label="浏览目标清单">浏览…</button></div></div>
+        </details>
+      </div>
+      <div id="recovery" hidden>
+        <h2>选择快照</h2><p>请选择包含 job.json 和 ready 的备份工作目录。恢复时将重新核对文件指纹。</p>
+        <div class="field"><label for="archive">备份工作目录</label><div class="path"><input id="archive" placeholder="MCBridge-backup-…"><button type="button" data-pick="archive" aria-label="浏览备份工作目录">浏览…</button></div></div>
+        <div class="field"><label for="pin">另存的 SHA-256 <small>可选</small></label><input id="pin" placeholder="可粘贴备份时保存的 64 位指纹" autocomplete="off"></div>
+      </div>
+      <div class="actions"><span id="modeNote">默认只读，先关闭游戏和服务器。</span><button id="prepare" class="primary" type="submit">检查目录 →</button></div>
+    </section>
+    <aside>
+      <section class="sheet">
+        <div class="toggle" id="toggle"><label for="backup">同时备份旧版目录</label><input type="checkbox" id="backup" role="switch"></div>
+        <h2 id="outputHeading" hidden>恢复到新目录</h2>
+        <p id="backupNote">关闭时不创建副本。开启后会先估算空间，确认后再复制。</p>
+        <div class="field" id="outputField" hidden>
+          <label for="output">存放位置</label>
+          <div class="path"><input id="output" placeholder="选择已有的独立目录"><button type="button" data-pick="output" aria-label="浏览存放位置">浏览…</button></div>
+          <p>会自动新建独立子目录，不覆盖已有文件。</p>
+        </div>
+      </section>
+      <section id="example" class="example">
+        <div class="eyebrow">样例存档</div><h3>386 件物品，数量没变</h3>
+        <p>两把镐却丢失了名称、损耗和附魔。看看报告如何标出差异。</p>
+        <a href="/example" target="_blank" rel="noopener">打开示例报告 ↗</a>
+      </section>
+    </aside>
+  </form>
+  <section id="busy" class="sheet" role="status" hidden>
+    <h2 id="stage">正在检查</h2><progress aria-label="任务进行中"></progress>
+    <p>请保持游戏关闭，等待操作完成。<span id="seconds"></span></p>
+  </section>
+  <form id="review" class="sheet" hidden>
+    <div id="choices"></div>
+    <div class="actions"><button type="button" class="back">返回修改</button><button class="primary" id="start" type="submit">开始体检</button></div>
+  </form>
+  <section id="results" hidden></section>
+  <footer><span>MCBridge　/　Windows 本地预览</span><span>不下载模组，不启动游戏，不自动升级存档。</span></footer>
+</main>
+<noscript>请使用支持 JavaScript 的浏览器。</noscript>
+</body></html>

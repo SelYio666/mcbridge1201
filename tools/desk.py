@@ -1,0 +1,228 @@
+"""MCBridge local desktop preview. No launcher, network download or game execution."""
+import argparse
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import queue
+import secrets
+import sys
+import threading
+import time
+import webbrowser
+
+sys.dont_write_bytecode = True
+
+from migration import desktop, difference
+from migration.files import Refused
+
+WEB = Path(__file__).resolve().parent / "desk_web"
+STATIC = {"/": ("index.html", "text/html"), "/desk.js": ("desk.js", "text/javascript"),
+          "/desk.css": ("desk.css", "text/css")}
+
+
+class Desk:
+    def __init__(self):
+        self.token = secrets.token_urlsafe(32)
+        self.lock = threading.RLock()
+        self.stop = threading.Event()
+        self.dialogs = queue.Queue()
+        self.picking = False
+        self.last_seen = time.monotonic()
+        self.plan = None
+        self.documents = {}
+        self.state = {"phase": "idle"}
+
+    def progress(self, message):
+        with self.lock:
+            self.state = {"phase": "busy", "message": message}
+
+    def handle(self, action, data):
+        with self.lock:
+            self.last_seen = time.monotonic()
+            if action == "state":
+                return self.state
+            if self.stop.is_set() or self.picking or self.state["phase"] == "busy":
+                raise Refused("任务正在运行，请等待完成")
+            if action == "exit":
+                self.stop.set()
+                return {}
+            if action == "pick":
+                self.picking = True
+                response = queue.Queue()
+                self.dialogs.put((data.get("kind") == "pack", response))
+            elif action in ("prepare", "run"):
+                if action == "run":
+                    if not self.plan or data.get("ticket") != self.plan["ticket"]:
+                        raise Refused("目录信息已失效，请重新检查")
+                    desktop.validate(self.plan, data)
+                plan, self.plan = self.plan, None
+                self.documents = {}
+                self.progress("正在准备")
+                threading.Thread(target=self.work, args=(action, data, plan), daemon=False).start()
+                return {"phase": "busy"}
+            else:
+                raise Refused("未知操作")
+        try:
+            selected = response.get()
+            if selected is None:
+                raise Refused("无法打开 Windows 选择框，请粘贴完整路径")
+            return {"path": selected}
+        finally:
+            with self.lock:
+                self.picking = False
+                self.last_seen = time.monotonic()
+
+    def work(self, action, data, plan):
+        try:
+            if action == "prepare":
+                prepared = desktop.prepare(data, self.progress)
+                prepared["ticket"] = secrets.token_urlsafe(18)
+                with self.lock:
+                    self.plan = prepared
+                    self.state = {"phase": "review", "plan": prepared}
+            else:
+                result, documents = desktop.run(plan, data, self.progress)
+                names = {name: "/report/" + secrets.token_urlsafe(20) + "/" + name for name in documents}
+                with self.lock:
+                    self.documents = {names[key]: value for key, value in documents.items()}
+                    self.state = {"phase": "done", "result": result, "links": names}
+        except Exception as exc:
+            with self.lock:
+                self.state = {"phase": "error", "message": desktop.explain(exc)}
+                if action == "run" and "workspace" in plan:
+                    self.state["workspace"] = plan["workspace"]
+        finally:
+            self.last_seen = time.monotonic()
+
+
+def pick(pack):
+    import tkinter as tk
+    from tkinter import filedialog
+    window = tk.Tk()
+    try:
+        window.withdraw()
+        window.attributes("-topmost", True)
+        window.update()
+        if pack:
+            return filedialog.askopenfilename(parent=window, title="选择整合包索引",
+                                              filetypes=[("Modrinth 整合包", "*.mrpack")])
+        return filedialog.askdirectory(parent=window, title="选择本机目录", mustexist=True)
+    finally:
+        window.destroy()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "MCBridge"
+
+    def log_message(self, *args):
+        pass  # Keep paths and report capabilities out of terminal logs.
+
+    def send(self, code, data, kind="application/json", *, report=False):
+        if not isinstance(data, bytes):
+            data = data.encode("utf-8", "backslashreplace")
+        self.send_response(code)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        policy = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; "
+        if report:
+            policy += "style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+        else:
+            policy += "script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:"
+        self.send_header("Content-Security-Policy", policy)
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def do_GET(self):
+        if self.headers.get("Host") != self.server.authority:
+            return self.send(403, "{}")
+        if self.path in STATIC:
+            file, mime = STATIC[self.path]
+            return self.send(200, (WEB / file).read_bytes(), mime)
+        if self.path == "/example":
+            return self.send(200, difference.html(json.loads((WEB / "example.json").read_bytes())),
+                             "text/html", report=True)
+        with self.server.desk.lock:
+            doc = self.server.desk.documents.get(self.path)
+        if doc is None:
+            return self.send(404, "{}")
+        kind = "text/html" if self.path.endswith(".html") else "application/json"
+        self.send(200, doc, kind, report=True)
+
+    def do_POST(self):
+        desk = self.server.desk
+        token = self.headers.get("X-MCBridge", "")
+        if (self.headers.get("Host") != self.server.authority
+                or self.headers.get("Origin") != "http://" + self.server.authority
+                or not token.isascii() or not secrets.compare_digest(token, desk.token)
+                or self.headers.get_content_type() != "application/json"
+                or not self.path.startswith("/api/")):
+            return self.send(403, '{"error":"连接已失效，请重新打开程序。"}')
+        try:
+            size = int(self.headers.get("Content-Length", "-1"))
+            if not 0 <= size <= 65536:
+                raise ValueError
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError
+            value = desk.handle(self.path[5:], data)
+            return self.send(200, desktop.as_json(value))
+        except (ValueError, RecursionError) as exc:
+            return self.send(400, desktop.as_json({"error": str(exc) if isinstance(exc, Refused)
+                                                   else "输入格式有误，请重新检查"}))
+
+
+def server():
+    http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    http.authority = "127.0.0.1:" + str(http.server_port)
+    http.desk = Desk()
+    return http
+
+
+def main():
+    parser = argparse.ArgumentParser(description="MCBridge 迁移体检")
+    parser.add_argument("--no-browser", action="store_true", help="在终端打印本地入口，不自动打开")
+    args = parser.parse_args()
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.SetProcessDPIAware()
+    with server() as http:
+        desk = http.desk
+        thread = threading.Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        url = "http://" + http.authority + "/#" + desk.token
+        try:
+            if args.no_browser:
+                print(url, flush=True)
+            elif not webbrowser.open(url):
+                if os.name == "nt":
+                    ctypes.windll.user32.MessageBoxW(0, "请在本机浏览器打开以下地址\n" + url, "MCBridge", 0)
+                else:
+                    print(url, flush=True)
+            while not desk.stop.is_set():
+                try:
+                    is_pack, response = desk.dialogs.get(timeout=0.35)
+                except queue.Empty:
+                    with desk.lock:
+                        if (not desk.picking and desk.state["phase"] != "busy"
+                                and time.monotonic() - desk.last_seen > 180):
+                            desk.stop.set()
+                    continue
+                try:
+                    selected = pick(is_pack)
+                except Exception:
+                    selected = None
+                response.put(selected)
+        finally:
+            http.shutdown()
+
+
+if __name__ == "__main__":
+    main()

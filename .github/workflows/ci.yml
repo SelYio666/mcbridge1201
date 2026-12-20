@@ -35,6 +35,9 @@ jobs:
       - name: Compare item fields, reject placeholders and verify redaction
         run: python -B tools/test_compare.py
 
+      - name: Check local UI workflows, output isolation and report lifetime
+        run: python -B tools/test_desk.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -62,3 +65,4 @@ jobs:
           node-version: "20"
 
       - run: node --check launcher/web/app.js
+      - run: node --check tools/desk_web/desk.js

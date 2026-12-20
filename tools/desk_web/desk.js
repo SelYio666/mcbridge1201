@@ -1,0 +1,356 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const key = "mcbridge.session";
+const token = location.hash.slice(1) || sessionStorage.getItem(key) || "";
+history.replaceState(null, "", "/");
+if (token) sessionStorage.setItem(key, token);
+let mode = "check", phase = "setup", busy = false, closed = false, pending = false, picking = false;
+let plan = null, since = 0;
+function node(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+function warn(text = "") {
+  $("warning").textContent = text;
+  $("warning").hidden = !text;
+  if (text) $("warning").scrollIntoView({block:"nearest"});
+}
+async function api(action, input = {}) {
+  const res = await fetch("/api/" + action, {
+    method:"POST", headers:{"Content-Type":"application/json", "X-MCBridge":token},
+    body:JSON.stringify(input), cache:"no-store", credentials:"omit"
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "连接失败，请重新打开程序。");
+  return data;
+}
+function connected(value) {
+  $("connection").textContent = value ? "本机运行" : "已断开";
+  $("connection").classList.toggle("up", value);
+}
+function controls(lock) {
+  for (const el of document.querySelectorAll("button,input,textarea,select")) {
+    el.disabled = lock || el.dataset.locked === "yes";
+  }
+}
+function show(page, step) {
+  phase = page;
+  for (const id of ["setup","busy","review","results"]) $(id).hidden = page !== id;
+  Array.from($("steps").children).forEach((li, i) => {
+    if (i === step) li.setAttribute("aria-current","step");
+    else li.removeAttribute("aria-current");
+    li.classList.toggle("done", i < step);
+  });
+  const restoring = mode === "restore";
+  $("check").setAttribute("aria-pressed", String(!restoring));
+  $("restore").setAttribute("aria-pressed", String(restoring));
+  $("title").textContent = restoring ? "从快照恢复到新目录" : "核对升级前后的变化";
+  $("subtitle").textContent = restoring ? "校验备份并还原一份独立副本。不会覆盖当前进度。"
+    : "选择两个已有的游戏目录，检查模组缺口和存档里的物品差异。";
+  controls(busy || closed);
+  window.scrollTo(0,0);
+}
+function updateOutput() {
+  const restore = mode === "restore";
+  const active = restore || $("backup").checked;
+  $("outputField").hidden = !active;
+  $("output").required = active;
+  $("modeNote").textContent = active ? "先估算空间，确认后才写入。" : "默认只读，先关闭游戏和服务器。";
+  $("backupNote").textContent = restore ? "选择已有的存放目录。恢复件会放入新建的子目录。"
+      : active ? "将复制所选旧版目录的全部文件，分别创建快照、旧版对照和试验副本。"
+      : "关闭时不创建副本。开启后会先估算空间，确认后再复制。";
+}
+function setup(which) {
+  if (busy || closed) return;
+  mode = which;
+  const restoring = which === "restore";
+  $("instances").hidden = $("example").hidden = $("toggle").hidden = restoring;
+  $("recovery").hidden = $("outputHeading").hidden = !restoring;
+  $("source").required = $("target").required = !restoring;
+  $("archive").required = restoring;
+  $("prepare").textContent = restoring ? "校验快照 →" : "检查目录 →";
+  warn();
+  updateOutput();
+  show("setup",0);
+}
+function line(label, value) {
+  const el = node("div",undefined,"line");
+  el.append(node("b",label),node("code",value));
+  return el;
+}
+function bytes(n) {
+  let i = 0;
+  while (n >= 1024 && i < 4) {n /= 1024; i++;}
+  return n.toFixed(i ? 2 : 0) + " " + ["B","KiB","MiB","GiB","TiB"][i];
+}
+function numbers(items) {
+  const box = node("div",undefined,"numbers");
+  for (const [caption,n,alert] of items) {
+    const tile = node("div",undefined,alert && n ? "attention":"");
+    tile.append(node("b",n),node("span",caption));
+    box.append(tile);
+  }
+  return box;
+}
+function option(id, title, checked) {
+  const box = node("div",undefined,"group");
+  const label = node("label");
+  const input = node("input");
+  input.type = "checkbox"; input.id = id; input.checked = checked;
+  label.append(input,title);
+  box.append(label);
+  return box;
+}
+function worldPicker(side, title) {
+  const box = node("div",undefined,"field");
+  const label = node("label",title), select = node("select");
+  select.id = label.htmlFor = side+"World";
+  const paths = plan[side].worlds;
+  if (paths.length > 1) select.add(new Option("请选择一个世界",""));
+  for (const path of paths) select.add(new Option(path === "." ? "当前世界目录" : path, path));
+  box.append(label, select);
+  return box;
+}
+function review(data) {
+  plan = data;
+  mode = data.mode;
+  const restoring = mode === "restore";
+  const body = $("choices");
+  body.replaceChildren(node("h2",restoring ? "核对恢复位置" : "确认检查范围"));
+  if (restoring) body.append(line("快照目录",data.source));
+  else {
+    body.append(line("旧版目录",data.source.path), line("目标目录",data.target.path));
+    if (data.hasMods) {
+      const group = option("useMods","检查模组缺口",true);
+      group.append(node("p",data.sourcePack && data.targetPack
+        ? "将使用两份整合包清单核对项目、版本和文件哈希。"
+        : "将比较顶层 JAR。没有双端整合包清单时，同名文件只列为候选。"));
+      body.append(group);
+    } else body.append(node("p","未找到成对的 mods 目录，本次跳过模组检查。"));
+    if (data.hasWorlds) {
+      const group = option("useWorlds","比较物品与库存",true);
+      const worldBox = node("div");
+      const pair = node("div",undefined,"pair");
+      pair.append(worldPicker("source","旧版世界"),worldPicker("target","目标世界"));
+      const details = node("details");
+      const marker = node("textarea"), label = node("label","已核实的占位注册名，每行一个");
+      marker.id = label.htmlFor = "markers"; marker.rows = 2;
+      marker.placeholder = "可留空。仅填写已确认的命名空间和注册名。";
+      details.append(node("summary","指定占位标识（可选）"),label,marker);
+      const privateBox = option("local","显示本机明细，包含名称和坐标",false);
+      privateBox.append(node("p","默认报告隐藏角色、名称原文和坐标。启用明细后请勿公开文件。"));
+      worldBox.append(node("p","请核对这两个世界是否来自同一快照。即使种子相同，也可能是不同世界。"),
+        pair,details,privateBox);
+      group.append(worldBox);
+      group.querySelector("input").onchange = e => {worldBox.hidden = !e.target.checked;};
+      body.append(group);
+    } else body.append(node("p","未找到成对的世界，本次只检查模组目录。"));
+  }
+  if (data.space) {
+    const group = node("div",undefined,"group");
+    group.append(node("h3",restoring ? "恢复一份新副本" : "备份整个旧版目录"),
+      line("新建位置",data.workspace),
+      numbers([["文件",data.files],["源大小",bytes(data.bytes)],["预计需用",bytes(data.space.estimatedBytes)],
+               ["可用空间",bytes(data.space.freeBytes)]]),
+      line("SHA-256",data.treeSha256));
+    if (data.space.missingBytes) group.append(node("p","空间不足，还需 "+bytes(data.space.missingBytes)+"。请选择其他位置。","notice"));
+    else group.append(node("p",restoring ? "恢复件仅包含备份时的进度。请先校验，再进入世界复查。"
+      : "创建三份独立副本，使用旧版对照副本进行分析。目标目录只读。请保持游戏和同步程序关闭。","notice"));
+    body.append(group);
+  } else body.append(node("p","本次只读，不创建游戏副本。请保持游戏和服务器关闭。","notice"));
+  $("start").textContent = restoring ? "确认恢复" : data.space ? "备份并体检" : "开始只读体检";
+  $("start").dataset.locked = data.space?.missingBytes ? "yes" : "";
+  show("review",1);
+}
+function links(files, name) {
+  const bar = node("div",undefined,"links");
+  for (const [type,title] of [["open","查看报告 ↗"],["html","保存 HTML"],["json","保存 JSON"]]) {
+    const a = node("a",title,type==="open" ? "primary":"");
+    const ext = type === "open" ? "html" : type;
+    a.href = files[name+"."+ext];
+    if (type==="open") {a.target = "_blank"; a.rel = "noopener";}
+    else a.download = "MCBridge-"+name+"."+ext;
+    bar.append(a);
+  }
+  return bar;
+}
+function done(result, files) {
+  mode = result.mode;
+  const area = $("results"), actions = node("div",undefined,"heading");
+  const back = node("button","重新选择");
+  back.onclick = () => setup(mode);
+  actions.append(node("h2",result.errors.length ? "有项目未完成" : mode==="restore" ? "恢复件已校验" : "体检结果"),back);
+  area.replaceChildren(actions);
+  for (const error of result.errors) area.append(node("div",error,"notice"));
+  if (result.receipt) {
+    const r = result.receipt;
+    const box = node("section",undefined,"sheet");
+    const restored = mode === "restore";
+    box.append(node("h2",restored ? "恢复到独立目录" : "旧版备份已校验"),line("工作目录",r.workspace));
+    for (const [key,label] of [["snapshot","只读快照"],["baseline","旧版对照"],["trial","试验副本"],["instance","恢复件"]]) {
+      if (r.copies[key]) box.append(line(label,r.copies[key]));
+    }
+    box.append(line("SHA-256",r.treeSha256),node("p",restored ? "使用原版本打开恢复件，存盘重启后复查关键物品。"
+      : "另存工作目录和指纹，便于恢复。请勿直接启动只读快照。"));
+    const bar = node("div",undefined,"links"), btn = node("button","复制路径和指纹");
+    btn.onclick = async () => {
+      try {await navigator.clipboard.writeText(r.workspace+"\n"+r.treeSha256);btn.textContent="已复制";}
+      catch {btn.textContent="请手动复制上方路径和指纹";}
+    };
+    bar.append(btn);
+    if (!restored) {
+      const restore = node("button","使用这份快照恢复");
+      restore.onclick = () => {$("archive").value=r.workspace;$("pin").value=r.treeSha256;setup("restore");};
+      bar.append(restore);
+    }
+    box.append(bar);area.append(box);
+  }
+  if (result.world) {
+    const w=result.world, t=w.totals, box=node("section",undefined,"sheet");
+    box.append(node("h2","存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"),
+      numbers([["有差异",t.changed,true],["占位",t.placeholder,true],["未核实",t.unverified,true],
+               ["目标新增",t.added],["已查字段相符",t.aligned]]));
+    if (w.gaps.some(x=>Object.keys(x).length)) box.append(node("p","有未覆盖范围，请查看报告底部的读取明细。","notice"));
+    box.append(node("p","计数单位为槽位或整组记录。相符项不能证明整个存档安全。"),links(files,"world"));
+    area.append(box);
+  }
+  if (result.mods) {
+    const m=result.mods, t=m.totals, box=node("section",undefined,"sheet");
+    box.append(node("h2","模组文件清单"),node("p","旧版 "+m.files[0]+" 个文件 · 目标 "+m.files[1]+" 个文件"),
+      numbers([["本地缺口",t.gap,true],["待复核",t.candidate,true],["无法判断",t.unknown,true],["原生匹配",t.native]]));
+    if (m.notes.length) box.append(node("p",m.notes.join("。")+"。","notice"));
+    box.append(node("p","清单包含文件名。缺口仅针对本机目标目录，未查询其他版本或验证运行。"),links(files,"mods"));
+    area.append(box);
+  }
+  if (Object.keys(files).length) area.append(node("p","报告只暂存在本机内存中。如需保留，请在下一次检查或退出前保存。"));
+  show("results",2);
+}
+
+async function refresh(initial = false) {
+  if (pending || closed) return;
+  pending = true;
+  try {
+    const state = await api("state");
+    connected(true);
+    if (initial || busy || state.phase === "busy") {
+      busy = state.phase === "busy";
+      if (busy) {
+        if (phase !== "busy") {
+          since = Date.now();
+          show("busy", phase==="review" ? 2 : 1);
+        }
+        $("stage").textContent = state.message;
+        $("seconds").textContent = "已用 "+Math.floor((Date.now()-since)/1000)+" 秒";
+      } else if (state.phase === "review") review(state.plan);
+      else if (state.phase === "done") done(state.result,state.links);
+      else if (state.phase === "error") {
+        pending = false;
+        setup(mode);
+        warn(state.message + (state.workspace ? "\n工作目录 " + state.workspace + "。可能留有中断件，请勿直接启动。" : ""));
+      } else controls(false);
+    } else if (!closed && !picking) controls(false);
+  } catch (e) {
+    connected(false);
+    warn("本机工具连接中断。请重新打开程序，已有的备份不会被删除。");
+    controls(true);
+  } finally {pending = false;}
+}
+async function submit(action, data) {
+  if (busy || closed) return;
+  warn();controls(true);
+  try {
+    await api(action,data);
+    busy = true;
+    await refresh();
+  } catch(e) {controls(false);warn(e.message);}
+}
+$("setup").onsubmit = e => {
+  e.preventDefault();
+  const data = {mode,output:$("output").value};
+  if (mode==="restore") Object.assign(data,{source:$("archive").value,pin:$("pin").value.trim()});
+  else {
+    for(const id of ["source","target","sourcePack","targetPack"]) data[id]=$(id).value.trim();
+    data.backup = $("backup").checked;
+  }
+  submit("prepare",data);
+};
+$("review").onsubmit = e => {
+  e.preventDefault();
+  const data = {ticket:plan.ticket,worlds:!!$("useWorlds")?.checked,mods:!!$("useMods")?.checked};
+  if(data.worlds) Object.assign(data,{source:$("sourceWorld").value,target:$("targetWorld").value,
+    local:$("local").checked,markers:$("markers").value.split(/\s+/).filter(Boolean)});
+  submit("run",data);
+};
+for (const button of document.querySelectorAll("[data-pick]")) {
+  button.onclick = async () => {
+    const id=button.dataset.pick;
+    picking=true;controls(true);warn();
+    try {
+      const response=await api("pick",{kind:id.endsWith("Pack")?"pack":"folder"});
+      if(response.path) $(id).value=response.path;
+    } catch(e) {warn(e.message);}
+    finally {picking=false;controls(false);}
+  };
+}
+$("check").onclick=()=>setup("check");
+$("restore").onclick=()=>setup("restore");
+$("backup").onchange=updateOutput;
+document.querySelector(".back").onclick=()=>setup(mode);
+$("exit").onclick=async()=>{
+  if(phase==="results" && !confirm("未保存的报告会随工具退出而关闭，确认退出？")) return;
+  try {
+    await api("exit");
+    closed=true; controls(true);
+    sessionStorage.removeItem(key);
+    connected(false);
+    document.querySelector("main").replaceChildren(node("h2","工具已退出，可以关闭本页。","sheet"));
+  } catch(e) {warn(e.message);}
+};
+function drawScene(){
+  const c=$("scene").getContext("2d");
+  c.scale(2,2);
+  function face(color,...points){
+    c.fillStyle=color; c.beginPath();
+    for (const point of points) c.lineTo(...point);
+    c.closePath(); c.fill();
+  }
+  function block(x,y,w,h,colors){
+    const [top,left,right]=colors, a=w/2;
+    face(left,[x-w,y],[x,y+a],[x,y+a+h],[x-w,y+h]);
+    face(right,[x,y+a],[x+w,y],[x+w,y+h],[x,y+a+h]);
+    face(top,[x,y-a],[x+w,y],[x,y+a],[x-w,y]);
+  }
+  const stone=["#abcfc5","#78ae9e","#427e73"],dark=["#789f99","#579182","#2c6b66"];
+  const wood=["#ffc680","#cb8551","#995731"],pine=["#40ad85","#198663","#075952"];
+  function island(x,y,scale){
+    c.save(); c.translate(x,y);c.scale(scale,scale);
+    for(let row=0;row<5;row++)for(let i=0;i<5;i++){
+      const px=(i-row)*13,py=(i+row)*6.5-26;
+      block(px,py,13.3,16+(i*5+row*7)%13,(row+i)%3?stone:dark);
+      block(px,py-5,13.3,6,[(row+i)%3?"#9ddc96":"#bde6aa","#5eb089","#338769"]);
+    }
+    block(-17,-25,6,18,wood);block(-17,-43,19,17,pine);block(-17,-55,13,13,pine);
+    block(12,-17,10,6,pine);block(-36,-8,7,5,pine);
+    c.restore();
+  }
+  for(let x=10;x<360;x+=12)for(let y=10;y<150;y+=12){
+    c.fillStyle="#cce1d8";c.fillRect(x,y,1.3,1.3);
+  }
+  island(80,101,.94);island(282,77,1);
+  for(let i=0;i<11;i++){
+    const x=118+i*12.5,y=94-i*1.4-12*Math.sin(i*.314);
+    block(x,y,13,6,i%3?wood:["#ffdb9a","#df995b","#a66336"]);
+    if(i%2===0){block(x-6,y-10,3,7,dark);block(x+6,y-6,3,7,dark);}
+  }
+  block(308,32,2.5,36,dark);
+  face("#ed8c4d",[309,31],[333,20],[333,32],[309,44]);
+  block(179,40,6,6,stone);block(201,125,8,8,pine);block(349,96,5,6,stone);
+}
+drawScene();
+setup("check");
+controls(true);
+refresh(true);
+setInterval(()=>{if(busy)refresh();},650);
+setInterval(()=>{if(!busy)refresh();},25000);
