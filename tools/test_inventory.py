@@ -300,8 +300,67 @@ class InventoryTests(unittest.TestCase):
     def test_version_constraints_are_conservative(self):
         for rule, result in [(">=1.21 <1.22", "match"), (["1.20.1", "1.21.1"], "match"),
                              ("1.21", "mismatch"), ("~1.20", "mismatch"), ("1.21.x", "match"),
-                             ("*", "unknown"), (None, "unknown"), (">=1.21-rc.1", "unknown")]:
+                             ("*", "unknown"), (None, "unknown"), (">=1.21-rc.1", "match")]:
             self.assertEqual(mods.matches(rule, "1.21.1"), result)
+
+    def test_stable_releases_against_prerelease_bounds(self):
+        for rule, result in [
+            (">=1.21- <1.21.2-", "match"), ("~1.21-", "match"), ("~1.20-", "mismatch"),
+            (">1.21.1-", "match"), ("=1.21.1-", "mismatch"), ("<1.21.1-", "mismatch"),
+            ("<=1.21.1-beta.2", "mismatch"), (">=1.21.2-rc.1", "mismatch"),
+            ("1.21.1-rc.1", "mismatch"), (">1.21.1-beta.4", "match"),
+            (">=1.21.1-rc.", "unknown"), (">=1.21.1-alpha.2", "unknown"),
+            (">=1.21.1--", "unknown"), (">=1.21-rc.1garbage", "unknown"),
+        ]:
+            with self.subTest(rule=rule):
+                self.assertEqual(mods.matches(rule, "1.21.1"), result)
+        self.assertEqual(mods.matches(">=1.21-", "1.21.1-rc.1"), "unknown")
+
+    def test_loader_star_requires_known_loader_and_game_evidence(self):
+        for current in ("0.15.11", "0.16.10"):
+            for rule, result in [("*", "match"), (["*", "0.18.0"], "match"), (None, "unknown"),
+                                 ("", "unknown"), ([], "unknown"), ("**", "unknown")]:
+                self.assertEqual(mods.matches(rule, current, loader=True), result)
+        self.assertEqual(mods.matches("*", None, loader=True), "unknown")
+        jar(self.old / "x.jar", "demo", ">=1.20 <1.20.2-")
+        pack(self.a, self.old, "1.20.1")
+        for rule, reason in [(">=1.21-beta.2", "same_project_pinned_files"),
+                             (None, "game_rule_missing"), ("*", "game_rule_unconfirmed"),
+                             ("<1.21.1-", "version_mismatch")]:
+            depends = {"fabricloader": "*"}
+            if rule is not None:
+                depends["minecraft"] = rule
+            jar(self.new / "y.jar", "demo", None, depends=depends)
+            pack(self.b, self.new, "1.21.1")
+            result = mods.compare_mods(self.old, self.new, self.a, self.b)
+            self.assertEqual(result["plan"][0]["reason"], reason)
+            self.assertEqual(mods.compare_mods(self.old, self.new)["totals"]["native"], 0)
+
+    def test_candidate_identity_and_project_evidence(self):
+        def file(mod_id, project, *aliases):
+            return dict(id=mod_id, file=mod_id+".jar", project=project, provides=aliases,
+                        warnings=[], issue=None, minecraft="match", requires={"minecraft": "1.21.x"})
+
+        def group(*rows):
+            return {"files": list(rows), "missingFromDirectory": []}
+
+        unrelated = file("other", "B")
+        same = file("demo", "A")
+        for project, targets, status, count in [
+            ("A", [unrelated], "gap", 0),
+            ("A", [file("alias", "B", "demo")], "candidate", 1),
+            ("A", [file("renamed", "A")], "candidate", 1),
+            ("A", [file("demo", "B")], "candidate", 1),
+            (None, [file("demo", None)], "candidate", 1),
+            ("A", [same], "native", 1),
+            ("A", [file("demo", "B"), file("renamed", "A")], "candidate", 2),
+            ("A", [same, unrelated], "native", 1),
+        ]:
+            source = group(file("demo", project))
+            with self.subTest(project=project, targets=targets), patch.object(
+                    mods, "scan_mods", side_effect=[source, group(*targets)]):
+                row = mods.compare_mods(self.old, self.new)["plan"][0]
+                self.assertEqual((row["status"], len(row["targets"])), (status, count))
 
     def test_missing_target_pack_entry_and_empty_directory(self):
         jar(self.old / "one.jar", "example", "1.20.1")

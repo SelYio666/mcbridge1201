@@ -24,23 +24,26 @@ def numeric(value):
 
 
 def term(token, current):
-    # Only a conservative subset of stable numeric Fabric predicates is resolved.
+    # The installed version must be stable. A bound may name an earlier prerelease.
     wildcard = re.fullmatch(r"([0-9]{1,6})\.([0-9]{1,6})\.[*xX]", token)
     if wildcard:
         return current[:2] == tuple(map(int, wildcard.groups()))
-    match = re.fullmatch(r"(>=|<=|=|>|<|~)?([0-9.]+)", token)
+    match = re.fullmatch(r"(>=|<=|=|>|<|~)?([0-9.]+)(-(?:(?:beta|rc)\.[0-9]{1,6})?)?", token)
     if not match:
         return None
-    op, value = match.groups()
+    op, value, prerelease = match.groups()
     want = numeric(value)
     if want is None:
         return None
-    return {None: current == want, "=": current == want, "<": current < want,
-            ">": current > want, "<=": current <= want, ">=": current >= want,
-            "~": current >= want and current[:2] == want[:2]}[op]
+    # Fabric sorts 1.21.1- and 1.21.1-rc.1 before 1.21.1. Never strip the suffix
+    # for equality or exclusive bounds. No ordering between prereleases is needed.
+    actual, bound = (current, True), (want, prerelease is None)
+    return {None: actual == bound, "=": actual == bound, "<": actual < bound,
+            ">": actual > bound, "<=": actual <= bound, ">=": actual >= bound,
+            "~": actual >= bound and current[:2] == want[:2]}[op]
 
 
-def matches(rule, current):
+def matches(rule, current, *, loader=False):
     current = numeric(current)
     alternatives = rule if isinstance(rule, list) else [rule]
     if not current or not alternatives:
@@ -49,6 +52,11 @@ def matches(rule, current):
     for alt in alternatives:
         if not isinstance(alt, str) or not alt.strip():
             return "unknown"
+        # A loader wildcard permits the known loader. For Minecraft we still
+        # require evidence of a specific game version or range before promotion.
+        if loader and alt.strip(" ") == "*":
+            checks.append("match")
+            continue
         values = [term(token, current) for token in alt.split()]
         if None in values:
             checks.append("unknown")
@@ -146,7 +154,7 @@ def describe(stream, row, version, loader):
     row.update(loader="fabric", id=mod_id, provides=provides, modVersion=doc["version"],
                warnings=sorted(warnings),
                requires=depends, minecraft=matches(depends.get("minecraft"), version),
-               fabricLoader=matches(depends.get("fabricloader"), loader))
+               fabricLoader=matches(depends.get("fabricloader"), loader, loader=True))
     if "mismatch" in (row["minecraft"], row["fabricLoader"]):
         row["issue"] = "version_mismatch"
 
@@ -204,6 +212,8 @@ def classify(old, options):
         return "candidate", "nonstandard_metadata"
     if not new["project"] or old["project"] != new["project"]:
         return "candidate", "project_unconfirmed"
+    if any("minecraft" not in row["requires"] for row in (old, new)):
+        return "candidate", "game_rule_missing"
     if any(row["minecraft"] != "match" for row in (old, new)):
         return "candidate", "game_rule_unconfirmed"
     if any("fabricloader" in row["requires"] and row["fabricLoader"] != "match" for row in (old, new)):

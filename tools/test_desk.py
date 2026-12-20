@@ -64,6 +64,17 @@ class DeskTests(unittest.TestCase):
         self.assertEqual(result["mods"]["totals"]["gap"], 1)
         self.assertNotIn("world.html", docs)
 
+    def test_missing_game_declaration_stays_visible_in_both_reports(self):
+        folder = self.new / "mods"
+        jar(folder / "test.jar", "demo", None, depends={"fabricloader": "*"})
+        pack(self.root / "1.21.1.mrpack", folder, "1.21.1")
+        plan = self.prepare(sourcePack=str(self.root/"1.20.1.mrpack"),
+                            targetPack=str(self.root/"1.21.1.mrpack"))
+        result, docs = self.run_plan(plan, worlds=False)
+        self.assertEqual(result["mods"]["totals"]["candidate"], 1)
+        self.assertEqual(json.loads(docs["mods.json"])["plan"][0]["reason"], "game_rule_missing")
+        self.assertIn("至少一端未声明游戏版本", docs["mods.html"])
+
     def test_direct_world_and_saves_folders(self):
         plan = self.prepare(source=str(self.left), target=str(self.right))
         self.assertEqual(plan["source"]["worlds"], ["."])

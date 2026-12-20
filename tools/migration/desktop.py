@@ -13,12 +13,18 @@ from .world import IDENTIFIER
 
 LABELS = {"gap": "本地缺口", "unknown": "无法判断", "candidate": "待复核", "native": "原生匹配"}
 REASONS = {
-    "same_project_pinned_files": "两端索引、文件与版本匹配", "no_local_match": "目标目录未找到对应项",
-    "game_rule_unconfirmed": "游戏版本范围不明确", "loader_rule_unconfirmed": "加载器版本条件待核对",
-    "project_unconfirmed": "缺少同项目文件证据", "nonstandard_metadata": "描述文件格式不规范",
-    "ambiguous_target": "存在多个目标候选", "project_or_provided_id_only": "仅项目或替代标识匹配",
+    "same_project_pinned_files": "两端索引、文件与版本匹配",
+    "no_local_match": "目标目录未找到对应项。请核对目标目录和作者的版本列表。",
+    "game_rule_missing": "至少一端未声明游戏版本。请查对应文件的发布说明。",
+    "game_rule_unconfirmed": "游戏版本范围不明确。请对照作者列出的支持版本。",
+    "loader_rule_unconfirmed": "加载器版本条件待核对。请查看两端清单中的 Fabric Loader 版本。",
+    "project_unconfirmed": "缺少同项目文件证据。请核对两端的整合包清单和项目来源。",
+    "nonstandard_metadata": "描述文件格式不规范。请核对作者发布的原文件。",
+    "ambiguous_target": "存在多个目标候选。请逐一核对项目和模组标识。",
+    "project_or_provided_id_only": "仅项目或替代标识匹配。请确认作者是否说明了改名或替代关系。",
     "version_mismatch": "声明的游戏或加载器版本不匹配", "not_fabric": "未识别到 Fabric 描述",
-    "unreadable_metadata": "无法读取描述文件", "duplicate_id": "标识重复", "pack_mismatch": "清单校验不符",
+    "unreadable_metadata": "无法读取描述文件。请核对文件是否完整。", "duplicate_id": "标识重复",
+    "pack_mismatch": "清单校验不符",
 }
 NOTES = {"source_empty": "来源无顶层 JAR", "target_empty": "目标无顶层 JAR",
          "source_missing_files": "来源缺少索引中的部分文件", "target_missing_files": "目标缺少索引中的部分文件",
