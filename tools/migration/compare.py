@@ -186,6 +186,32 @@ def compare_group(key, old, new):
         yield slot, status, fields, blockers, left, right
 
 
+def missing_at_slot(row):
+    """Only a paired, readable inventory can establish absence at a direct slot."""
+    return (row["slot"] is not None and row["before"] is not None and row["after"] is None
+            and row["status"] in ("changed", "unverified") and row["changes"] == ["not_here"]
+            and not set(row["flags"]) - {"nested_storage"})
+
+
+def mark_missing(rows, moves):
+    relocated = {(m["source"]["ref"], m["source"]["path"][0]) for m in moves
+                 if len(m["source"]["path"]) == 1}
+    counts = {"total": 0, "nested": 0, "possibleMoves": 0}
+    for row in rows:
+        if not missing_at_slot(row):
+            continue
+        row["missingAtSlot"] = True
+        counts["total"] += 1
+        counts["nested"] += int("nested_storage" in row["flags"])
+        if (row["ref"], row["slot"]) in relocated:
+            counts["possibleMoves"] += 1
+            row["possibleMove"] = True
+            row["action"] = "可能移位。请在副本中核对新旧槽位和实际取用。"
+        else:
+            row["action"] = "暂停升级，保留原档。在副本中检查物品是否移位，并核对相关模组和容器内容。"
+    return counts
+
+
 def compare(source, target, *, placeholders=(), local=False):
     source, target = directory(source), directory(target)
     disjoint(source, target)
@@ -233,6 +259,15 @@ def compare(source, target, *, placeholders=(), local=False):
             if inside is not None:
                 row["inner"] = inside
                 row["action"] = "主仓与外层分开判断。请在副本打开并试取物品，保存重启后复查。"
+                if (left and right and left["id"] == right["id"] and flags == {"nested_storage"}
+                        and inside["source"] == "read" and left["inner"]["items"]):
+                    if inside["target"] == "unknown":
+                        row["innerRisk"] = "unread"
+                    elif inside["target"] == "read" and not right["inner"]["items"]:
+                        row["innerRisk"] = "empty"
+                    if "innerRisk" in row:
+                        row["sourceInnerStacks"] = len(left["inner"]["items"])
+                        row["action"] = "暂停升级。外层仍在，请在旧版副本取出主仓物品，再测试升级和重启。"
             # Inspect target records even if the source item moved or the group cannot be paired.
             targets = [right] if right else []
             if slot is None and last:
@@ -260,14 +295,17 @@ def compare(source, target, *, placeholders=(), local=False):
             coverage[group]["checked"] += 1
     source_info, target_info = summary(old, local), summary(new, local)
     records = [(row["ref"], store) for row in rows for store in row.get("backpackRecords", ())]
+    candidates = list(moves.candidates(local))
+    missing = mark_missing(rows, candidates)
     return {"schema": "mcbridge.compare/1", "mode": "local" if local else "redacted",
             "source": source_info, "target": target_info, "seedCheck": "same" if known_seeds else "unknown",
             "placeholderRules": sorted(set(placeholders)) if local else len(set(placeholders)),
             "totals": {name: counts[name] for name in ACTIONS}, "coverage": coverage,
-            "possibleMoves": list(moves.candidates(local)),
+            "possibleMoves": candidates, "missingSlots": missing,
             "quantityBalance": moves.balance(local, known_seeds),
             "lootTables": loot.summary(rows),
             "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
+            "innerRisk": {key: sum(r.get("innerRisk") == key for r in rows) for key in ("unread", "empty")},
             "legacyConflicts": len({(ref, store["path"][0]) for ref, store in records}),
             "conflictingSlots": sum(bool(r["changes"]) for _, store in records for r in store["rows"]),
             "inner": {k: sum(r.get("inner", {}).get("state") == k for r in rows)

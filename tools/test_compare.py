@@ -112,6 +112,8 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(self.result()["coverage"]["sourceStacks"]["checked"], 0)
         report = self.result()
         move, = report["possibleMoves"]
+        self.assertEqual(report["missingSlots"], {"total": 1, "nested": 0, "possibleMoves": 1})
+        self.assertNotIn("暂停升级 · 原槽未见物品", html(report))
         self.assertEqual((move["source"]["path"], move["target"]["path"]), ([4], [5]))
         self.assertEqual(move["count"], 1)
         self.assertEqual((a["status"], b["status"]), ("changed", "added"))
@@ -368,6 +370,8 @@ class ComparisonTest(unittest.TestCase):
             report = self.result(local=local)
             row, = report["rows"]
             self.assertEqual(report["stockedAtAir"], 1)
+            self.assertEqual(report["missingSlots"]["total"], 0)
+            self.assertIn('href="#G0001-sNone"', html(report))
             self.assertEqual(row["status"], "unverified")
             self.assertEqual(row["flags"], ["group_not_found", "target_air"])
             self.assertEqual(row["observedStackCounts"], [1, None])
@@ -392,6 +396,7 @@ class ComparisonTest(unittest.TestCase):
                 make(self.right, 3955, data)
                 report = self.result()
                 self.assertEqual(report["stockedAtAir"], 0)
+                self.assertEqual(report["missingSlots"]["total"], 0)
                 self.assertNotIn("target_air", report["rows"][0]["flags"])
                 self.assertNotIn("处原有物品的容器位置已读到空气", html(report))
 

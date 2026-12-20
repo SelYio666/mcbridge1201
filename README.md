@@ -1,5 +1,7 @@
 # MCBridge · Minecraft Java 1.20.1 模组兼容与迁移体检
 
+**R16 本地预览**　在[存档对比报告](docs/compare.md)中优先显示原槽未见物品、容器原位变成空气、背包或潜影盒外层仍在但原有库存未读出等风险。请先在独立副本试跑，保存退出后再核对。
+
 [![ci](https://github.com/SelYio666/mcbridge1201/actions/workflows/ci.yml/badge.svg)](https://github.com/SelYio666/mcbridge1201/actions/workflows/ci.yml)
 
 MCBridge 研究如何让旧模组在指定的新环境中保留玩法。首条路线从 **Fabric 1.20.1** 到 **Fabric 1.21.1**。升级前先在副本中核对物品、容器和机器的变化，再决定是否迁移。

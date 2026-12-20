@@ -73,6 +73,7 @@ details{margin-top:18px}summary{color:#226758}details p{margin-top:11px}
 footer{font-size:12px;color:#637773;margin:22px 0 26px}
 #warning,.notice{padding:14px 18px;border-left:3px solid #bd7a18;background:#fff3d8;color:#79470f;border-radius:6px;margin-bottom:18px;white-space:pre-wrap}
 .notice{margin:16px 0 4px}
+.notice.lost{background:#fff1e9;color:#832d18;border-left:5px solid #b43e21;font-weight:600}
 #busy{padding:32px}progress{width:100%;accent-color:var(--teal);margin:20px 0 8px}
 #results{display:grid;gap:16px}#results .actions{margin:0;border:none;padding:0}
 .pair,.numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}

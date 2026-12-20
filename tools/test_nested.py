@@ -36,6 +36,55 @@ class NestedTest(unittest.TestCase):
         self.old, self.new, self.mods = root/"old", root/"new", root/"mods"
         self.mods.mkdir()
 
+    def test_missing_bag_warns_even_when_direct_changes_are_zero(self):
+        make(self.old, 3465, chunk(contents=[bag()]))
+        make(self.new, 3955, target())
+        result = compare(self.old, self.new)
+        self.assertEqual(result["totals"]["changed"], 0)
+        self.assertEqual(result["totals"]["unverified"], 1)
+        self.assertEqual(result["missingSlots"], {"total": 1, "nested": 1, "possibleMoves": 0})
+        row, = result["rows"]
+        self.assertTrue(row["missingAtSlot"])
+        self.assertIn("暂停升级", row["action"])
+        page = difference.html(result)
+        self.assertIn('href="#G0001-s0"', page)
+        self.assertLess(page.index("原槽未见物品"), page.index("内层主仓"))
+        self.assertNotIn("travelersbackpack", page)
+        self.assertNotIn("demo:amber", json.dumps(result))
+        self.assertEqual(result["missingSlots"], compare(self.old, self.new, local=True)["missingSlots"])
+        held = compare(self.old, self.new, placeholders=["travelersbackpack:standard"])
+        self.assertEqual(held["missingSlots"]["total"], 0)
+
+    def test_present_container_and_unknown_inner_do_not_mean_empty_slot(self):
+        make(self.old, 3465, chunk(contents=[bag()]))
+        make(self.new, 3955, target(dict(id="travelersbackpack:standard", Slot=0, count=1)))
+        report = compare(self.old, self.new)
+        self.assertEqual(report["missingSlots"]["total"], 0)
+        self.assertNotIn("原槽未见物品", difference.html(report))
+        self.assertEqual(report["innerRisk"], {"unread": 1, "empty": 0})
+        self.assertIn("外层仍在，目标主仓未读出", difference.html(report))
+        self.assertNotIn("目标主仓为空", difference.html(report))
+
+    def test_confirmed_empty_inner_and_unread_are_separate(self):
+        make(self.old, 3465, chunk(contents=[box([stack(9)])]))
+        make(self.new, 3955, target(box([], True)))
+        report = compare(self.old, self.new)
+        self.assertEqual(report["innerRisk"], {"unread": 0, "empty": 1})
+        self.assertIn("来源主仓有 1 堆物品，目标主仓为空", difference.html(report))
+        self.assertNotIn("目标主仓未读出", difference.html(report))
+        for other in (box([], True), dict(box([], True), components={})):
+            make(self.old, 3465, chunk(contents=[box([])]))
+            make(self.new, 3955, target(other))
+            self.assertFalse(any(compare(self.old, self.new)["innerRisk"].values()))
+
+    def test_unpaired_and_placeholder_bags_are_not_paired_inner_risks(self):
+        make(self.old, 3465, chunk(contents=[bag()]))
+        for obj in (box([], True), dict(id="travelersbackpack:standard", Slot=0, count=1)):
+            make(self.new, 3955, target(obj))
+            markers = [obj["id"]] if obj["id"] == bag()["id"] else []
+            result = compare(self.old, self.new, placeholders=markers)
+            self.assertFalse(any(result["innerRisk"].values()))
+
     def test_empty_requires_an_explicit_valid_list(self):
         self.assertEqual(nested.read(box([]), 3465, set())["items"], [])
         for obj in (box([stack(), stack()]), box([stack(1, 27)]), box([stack(0)]),

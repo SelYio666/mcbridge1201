@@ -422,10 +422,19 @@ function done(result, files) {
   }
   if (result.world) {
     const w=result.world, t=w.totals, box=node("section",undefined,"sheet");
-    box.append(node("h2","存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"),
-      numbers([["有差异",t.changed,true],["占位",t.placeholder,true],["未核实",t.unverified,true],
-               ["目标新增",t.added],["已查字段相符",t.aligned]]));
-      if (w.stockedAtAir) box.append(node("p","暂停升级。目标中有 "+w.stockedAtAir+" 处原有物品的容器位置已读到空气，计入未核实。请保留原档并核对物品去向。","notice"));
+    box.append(node("h2","存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"));
+    const missing = w.missingSlots.total - w.missingSlots.possibleMoves;
+    if (w.stockedAtAir || missing || w.innerRisk.unread || w.innerRisk.empty) {
+      const warnings = ["暂停升级，保留原档。"];
+      if (w.stockedAtAir) warnings.push(w.stockedAtAir+" 处原有物品的容器位置已读到空气。");
+      if (missing) warnings.push("原槽未见物品，"+missing+" 个槽位需追查。");
+      if (w.innerRisk.unread) warnings.push(w.innerRisk.unread+" 个槽位外层仍在，来源主仓有物品，目标主仓未读出。");
+      if (w.innerRisk.empty) warnings.push(w.innerRisk.empty+" 个槽位外层仍在，来源主仓有物品，目标主仓为空。");
+      warnings.push("这些风险可能计入未核实。请打开报告检查原位置和物品去向。");
+      box.append(node("p",warnings.join("\n"),"notice lost"));
+    }
+    box.append(numbers([["直接差异",t.changed,true],["占位",t.placeholder,true],["未核实",t.unverified,true],
+                        ["目标新增",t.added],["已查字段相符",t.aligned]]));
       if (w.legacyConflicts) box.append(node("p","暂停升级。目标有 "+w.legacyConflicts+" 个外槽保留旧背包库存字段，请先复核，不要直接写回。","notice"));
       if (w.conflictingSlots) box.append(node("p","同格不同 · "+w.conflictingSlots+" 个内槽的新旧记录在物品标识或数量上不同。请查看目标背包的两份记录，不能相加。","notice"));
       if (w.possibleMoveCount) box.append(node("p","可能移位 · "+w.possibleMoveCount+" 堆物品。打开存档报告查看原槽和目标槽。仍需在副本中核实，原差异已保留。"));

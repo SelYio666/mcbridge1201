@@ -222,6 +222,7 @@ def run(plan, data, progress):
                            placeholders=data.get("markers", []), local=data.get("local") is True)
             report["world"] = {"mode": diff["mode"], "totals": diff["totals"],
                                "stockedAtAir": diff["stockedAtAir"], "inner": diff["inner"],
+                               "missingSlots": diff["missingSlots"], "innerRisk": diff["innerRisk"],
                                "legacyConflicts": diff["legacyConflicts"],
                                "conflictingSlots": diff["conflictingSlots"],
                                "possibleMoveCount": len(diff["possibleMoves"]),

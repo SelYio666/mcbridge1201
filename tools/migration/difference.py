@@ -197,6 +197,9 @@ def row_html(row):
     if row["slot"] is not None:
         label += f" · 槽 {row['slot']}"
     changes = [LABELS.get(key, key) for key in row["changes"] + row["flags"]]
+    if row.get("innerRisk"):
+        outcome = "目标主仓未读出" if row["innerRisk"] == "unread" else "目标主仓为空"
+        changes.insert(0, f'来源主仓有 {row["sourceInnerStacks"]} 堆物品，{outcome}')
     if row["slot"] is None:
         left, right = [f"读到 {v} 堆" if v is not None else "未核实" for v in row["observedStackCounts"]]
         if "loot" in row:
@@ -244,6 +247,19 @@ def observations(record, caption, local):
             f"<ul class='gaps'>{''.join(gaps)}</ul>{more}</section>")
 
 
+def risk_links(rows):
+    links = []
+    for r in rows:
+        if len(links) == 6:
+            break
+        slot = r["slot"]
+        label = f'{r["ref"]} · {GROUP[r["group"]]}'
+        if slot is not None:
+            label += f" · 槽 {slot}"
+        links.append(f'<a href="#{h(r["ref"])}-s{h(slot)}">{h(label)}</a>')
+    return "　".join(links)
+
+
 def html(report):
     local = report["mode"] == "local"
     mode = "本地明细 · 含位置与名称，请勿公开" if local else "脱敏版 · 隐藏位置、角色标识和名称原文"
@@ -261,9 +277,25 @@ def html(report):
         value = f'{item["checked"]} / {item["observed"]}' if item["observed"] else "无可计项"
         coverage.append(f'<span>{GROUP[key]}　<b>{value}</b></span>')
     count = report.get("stockedAtAir", 0)
+    air = risk_links(r for r in report["rows"] if "target_air" in r["flags"])
     warning = (f'<section class="risk"><b>暂停升级 · {count} 处原有物品的容器位置已读到空气</b>'
-               '<p>这些位置计入未核实。请保留原档，检查缺失的模组和物品去向。无法据此判定永久损失。</p></section>'
+               f'<p>这些位置计入未核实。请保留原档，检查缺失的模组和物品去向。无法据此判定永久损失。</p>{air}</section>'
                if count else "")
+    missing = report.get("missingSlots", {})
+    pending = missing.get("total", 0) - missing.get("possibleMoves", 0)
+    if pending:
+        refs = risk_links(r for r in report["rows"] if r.get("missingAtSlot") and not r.get("possibleMove"))
+        warning += (f'<section class="risk"><b>暂停升级 · 原槽未见物品，{pending} 个槽位需追查</b>'
+                    '<p>两端库存可读，目标原槽为空。请保留原档，检查物品是否移位。'
+                    '含内层库存的物品可能计入未核实，即使直接差异为零也要检查。</p>'
+                    f'{refs}</section>')
+    for kind, label in (("unread", "目标主仓未读出"), ("empty", "目标主仓为空")):
+        number = report.get("innerRisk", {}).get(kind, 0)
+        if number:
+            refs = risk_links(r for r in report["rows"] if r.get("innerRisk") == kind)
+            warning += (f'<section class="risk"><b>暂停升级 · {number} 个槽位外层仍在，{label}</b>'
+                        '<p>来源主仓有物品。请保留原档，在旧版副本取出物品，再测试升级和重启。</p>'
+                        f'{refs}</section>')
     if report.get("legacyConflicts"):
         different = report.get("conflictingSlots", 0)
         detail = f"<p>同格不同 · {different} 个内槽的物品标识或数量不同。</p>" if different else ""
@@ -275,6 +307,8 @@ def html(report):
         warning += (f'<section class="risk"><b>暂停升级 · {stocked} 处原有物品的容器仅见目标战利品表</b>'
                     '<p>请保留原档，核对原物品去向。不要直接开箱写回。</p></section>')
     ordered = sorted(report["rows"], key=lambda row: ("target_air" not in row["flags"],
+                                                      not (row.get("missingAtSlot") and not row.get("possibleMove")),
+                                                      not row.get("innerRisk"),
                                                       not row.get("loot", {}).get("stockedToTable"),
                                                       not row.get("backpackRecords"),
                                                       row.get("loot", {}).get("status") in ("same", "target_only"),
@@ -321,7 +355,7 @@ section.risk{background:#fff4eb;border-left:5px solid #a9321d;color:#792611}.ris
 strong,.gaps b{color:#895712}article[data-status=changed] strong,article[data-status=placeholder] strong{color:#a9321d}
 article[data-status=aligned] strong{color:#006353}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pair>div{min-width:0;padding:10px 12px;background:#f4f7f7;border-radius:6px}small{display:block;color:#506d69}
-.balance a,.moves a{color:#006456;text-underline-offset:3px}.moves ol{padding-left:22px}.moves li{margin-top:12px}
+.balance a,.moves a,.risk a{color:#006456;text-underline-offset:3px}.moves ol{padding-left:22px}.moves li{margin-top:12px}
 .balance details{font-size:14px}.balance li{padding:5px 0}
 article:target{outline:3px solid #188272;scroll-margin:16px}
 .scope,article p,output,footer{font-size:13px}ul{padding-left:20px}li{margin:6px 0}
@@ -331,7 +365,7 @@ summary{cursor:pointer;color:#165b55}pre{white-space:pre-wrap;font-size:12px}foo
 """
 SCRIPT = """
 const buttons=document.querySelectorAll('button'), rows=document.querySelectorAll('article');
-for(const link of document.querySelectorAll('.moves a,.balance a'))link.addEventListener('click',()=>{
+for(const link of document.querySelectorAll('.moves a,.balance a,.risk a'))link.addEventListener('click',()=>{
   if(document.getElementById(link.hash.slice(1))?.hidden)buttons[0].click();
 });
 for(const b of buttons)b.addEventListener('click',()=>{
