@@ -110,6 +110,72 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual((a["slot"], a["changes"]), (4, ["not_here"]))
         self.assertEqual((b["slot"], b["changes"]), (5, ["new_here"]))
         self.assertEqual(self.result()["coverage"]["sourceStacks"]["checked"], 0)
+        report = self.result()
+        move, = report["possibleMoves"]
+        self.assertEqual((move["source"]["path"], move["target"]["path"]), ([4], [5]))
+        self.assertEqual(move["count"], 1)
+        self.assertEqual((a["status"], b["status"]), ("changed", "added"))
+        self.assertIsNone(report["worldRetention"])
+
+    def test_move_cli_is_redacted_and_has_two_links(self):
+        self.set_target(dict(pick(True), Slot=5))
+        report = json.loads(self.cli())
+        page = self.cli("--format", "html").strip()
+        self.assertEqual(page, html(report))
+        self.assertIn("可能移位", page)
+        for slot in (4, 5):
+            self.assertIn(f'href="#G0001-s{slot}"', page)
+            self.assertIn(f'id="G0001-s{slot}"', page)
+        for text in ("Secret", "minecraft:diamond_pickaxe", "privateKey", "recordSha256", "position"):
+            self.assertNotIn(text, page+json.dumps(report))
+        local = self.result(local=True)
+        self.assertEqual(local["possibleMoves"][0]["id"], "minecraft:diamond_pickaxe")
+        self.assertNotIn(NAME, html(local))
+
+    def test_changed_fields_and_counts_are_not_moves(self):
+        for key in pick(True)["components"]:
+            item = dict(pick(True), Slot=7)
+            del item["components"][key]
+            self.set_target(item)
+            self.assertEqual(self.result()["possibleMoves"], [], key)
+        self.set_target(dict(pick(True), Slot=7, count=2))
+        self.assertEqual(self.result()["possibleMoves"], [])
+
+    def test_repeated_stacks_even_if_stationary_or_different_counts_block_pairing(self):
+        for old, new in [([stack(7), stack(9, 1)], [stack(7, 2), stack(9, 1)]),
+                         ([stack(7)], [stack(7, 2), stack(7, 3)]),
+                         ([stack(7), stack(7, 2)], [stack(7, 1)]),
+                         ([stack(7)], [stack(3, 1), stack(4, 2)]),
+                         ([stack(3, 1), stack(4, 2)], [stack(7)])]:
+            make(self.left, 3465, chunk(contents=old))
+            make(self.right, 3465, chunk(contents=new))
+            self.assertEqual(self.result()["possibleMoves"], [])
+
+    def test_swap_keeps_both_differences(self):
+        make(self.left, 3465, chunk(contents=[stack(6), pick()]))
+        self.set_target(dict(pick(True), Slot=0), {"Slot": 4, "id": "minecraft:diamond", "count": 6})
+        report = self.result()
+        self.assertEqual(report["totals"]["changed"], 2)
+        self.assertEqual([(m["source"]["path"], m["target"]["path"]) for m in report["possibleMoves"]],
+                         [([0], [4]), ([4], [0])])
+
+    def test_container_to_player_inventory(self):
+        make(self.left, 3465, chunk(contents=[pick()]), Player=dict(player(1), Inventory=[], EnderItems=[]))
+        make(self.right, 3955, target(), Player=dict(player(1), Inventory=[pick(True)], EnderItems=[]))
+        report = self.result()
+        move, = report["possibleMoves"]
+        self.assertEqual((move["source"]["group"], move["target"]["group"]), ("container", "Inventory"))
+        self.assertNotEqual(move["source"]["ref"], move["target"]["ref"])
+        self.assertNotIn("actorSha256", json.dumps(report))
+
+    def test_no_moves_for_placeholder_stale_or_unknown_seed(self):
+        shifted = dict(pick(True), Slot=5)
+        self.set_target(shifted)
+        self.assertEqual(self.result(placeholders=[shifted["id"]])["possibleMoves"], [])
+        make(self.right, 3955, chunk(contents=[dict(pick(), Slot=5)]))
+        self.assertEqual(self.result()["possibleMoves"], [])
+        make(self.right, 3955, target(shifted), seed="no seed")
+        self.assertEqual(self.result()["possibleMoves"], [])
 
     def test_type_and_amount_change(self):
         self.set_target(dict(pick(True), id="minecraft:stick", count=7))

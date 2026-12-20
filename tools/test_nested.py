@@ -233,6 +233,28 @@ class NestedTest(unittest.TestCase):
         self.assertEqual(row["backpackRecords"][0]["path"], [0])
         self.assertEqual(row["status"], "unverified")
 
+    def test_track_transfer_to_box_and_back(self):
+        make(self.old, 3465, chunk(contents=[box([]), pick()]))
+        make(self.new, 3955, target(box([dict(pick(True), Slot=1)], True)))
+        for source, dest, start, end in [(self.old, self.new, [4], [0, 1]), (self.new, self.old, [0, 1], [4])]:
+            report = compare(source, dest)
+            move, = report["possibleMoves"]
+            self.assertEqual((move["source"]["path"], move["target"]["path"]), (start, end))
+            self.assertIn("0 → 1", difference.html(report))
+            self.assertEqual(report["inner"]["changed"], 1)
+            self.assertEqual(report["totals"]["unverified"], 1)
+            self.assertEqual(compare(source, dest, placeholders=[box([])["id"]])["possibleMoves"], [])
+
+    def test_unresolved_backpack_is_not_a_destination(self):
+        old = bag()
+        old["tag"]["Inventory"]["Items"][5] = dict(stack(0, 5), id="minecraft:air")
+        make(self.old, 3465, chunk(contents=[old, dict(stack(3, 2), id="demo:amber")]))
+        for name, obj, state in fixtures()[:3]:
+            make(self.new, 3955, target(obj))
+            report = compare(self.old, self.new)
+            self.assertEqual(len(report["possibleMoves"]), int(name == "modern"), name)
+            self.assertEqual(report["legacyConflicts"], int(state != "read"))
+
     def test_two_nested_records_count_one_outer_slot(self):
         b1, b2 = fixtures()[2][1], fixtures()[1][1]
         b2["Slot"] = 1

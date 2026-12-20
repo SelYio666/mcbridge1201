@@ -5,6 +5,7 @@ from .attributes import risks
 from .audit import Audit
 from .files import Refused, directory, disjoint
 from .nested import walk
+from .movement import MoveIndex
 from .world import CONTAINERS, IDENTIFIER
 
 FIELDS = ("name", "damage", "enchants", "stored", "custom")
@@ -194,6 +195,7 @@ def compare(source, target, *, placeholders=(), local=False):
     if known_seeds and old.seed != new.seed:
         raise Refused("世界种子不同，拒绝把两个存档当成同一世界比较")
     rows = []
+    moves = MoveIndex()
     counts = Counter()
     coverage = {name: {"observed": 0, "checked": 0} for name in
                 ("container", "Inventory", "EnderItems", "sourceStacks")}
@@ -211,6 +213,8 @@ def compare(source, target, *, placeholders=(), local=False):
             coverage["sourceStacks"]["observed"] += len(first[1] or [])
         group_checked = True
         for slot, status, fields, flags, left, right in compare_group(key, old, new):
+            if known_seeds and slot is not None:
+                moves.observe(left, right, reference, group, (slot,))
             counts[status] += 1
             if status in ("unverified", "placeholder"):
                 group_checked = False
@@ -249,6 +253,7 @@ def compare(source, target, *, placeholders=(), local=False):
             "source": source_info, "target": target_info, "seedCheck": "same" if known_seeds else "unknown",
             "placeholderRules": sorted(set(placeholders)) if local else len(set(placeholders)),
             "totals": {name: counts[name] for name in ACTIONS}, "coverage": coverage,
+            "possibleMoves": list(moves.candidates(local)),
             "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
             "legacyConflicts": len({(ref, store["path"][0]) for ref, store in records}),
             "conflictingSlots": sum(bool(r["changes"]) for _, store in records for r in store["rows"]),

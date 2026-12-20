@@ -566,6 +566,7 @@ FILES = [
     "tools/migration/preflight.py",
     "tools/migration/locations.py",
     "tools/migration/nested.py",
+    "tools/migration/movement.py",
     "tools/test_nested.py",
     "tools/test_preflight.py",
     "docs/desktop.md",

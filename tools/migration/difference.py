@@ -112,6 +112,28 @@ def backpack_html(record):
             f'{"".join(lines)}</section>')
 
 
+def moves_html(moves):
+    if not moves:
+        return ""
+
+    def link(endpoint):
+        path = endpoint["path"]
+        anchor = f'{endpoint["ref"]}-s{path[0]}'
+        label = f'{endpoint["ref"]} · {GROUP[endpoint["group"]]} · 槽 {" → ".join(map(str, path))}'
+        return f'<a href="#{h(anchor)}">{h(label)}</a>'
+
+    lines = []
+    for move in moves:
+        label = f'{move.get("id", "物品")} × {move["count"]}'
+        lines.append(f'<li><b>{h(label)}</b><div class="pair">'
+                     f'<div><small>来源</small>{link(move["source"])}</div>'
+                     f'<div><small>可能去向</small>{link(move["target"])}</div></div></li>')
+    return (f'<section class="moves"><b>可能移位 · {len(moves)} 堆</b>'
+            '<p>在可比范围内，两端各找到一堆标识和已查属性一致、数量相同的物品。'
+            '点击槽位查看原始差异。仍需在副本核实，不能据此认定物品已保留。</p>'
+            f'<ol>{"".join(lines)}</ol></section>')
+
+
 def row_html(row):
     status = row["status"]
     label = f"{row['ref']} · {GROUP[row['group']]}"
@@ -126,7 +148,8 @@ def row_html(row):
     if "location" in row:
         local = '<details><summary>本地定位与证据</summary><pre>' + h(
             json.dumps(row, ensure_ascii=False, indent=2)) + '</pre></details>'
-    return (f'<article data-status="{status}"><div class="head"><b>{h(label)}</b>'
+    anchor = f'{row["ref"]}-s{row["slot"]}'
+    return (f'<article data-status="{status}" id="{h(anchor)}"><div class="head"><b>{h(label)}</b>'
             f'<strong>{STATUS[status]}</strong></div><h3>{h("、".join(changes) or "未发现所查字段差异")}</h3>'
             f'<div class="pair"><div><small>来源</small>{h(left)}</div>'
             f'<div><small>目标</small>{h(right)}</div></div>{inner_html(row.get("inner"))}'
@@ -197,6 +220,7 @@ def html(report):
 <body><main><header><b>MCBridge</b><span>{mode}</span></header>
 <h1>存档中哪些物品变了？</h1>
 {warning}
+{moves_html(report.get("possibleMoves"))}
 {summary}
 <p>按原位置和槽位对照两份离线副本。{seed}，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
 <nav aria-label="按结果筛选">{''.join(buttons)}</nav>
@@ -225,6 +249,8 @@ section.risk{background:#fff4eb;border-left:5px solid #a9321d;color:#792611}.ris
 strong,.gaps b{color:#895712}article[data-status=changed] strong,article[data-status=placeholder] strong{color:#a9321d}
 article[data-status=aligned] strong{color:#006353}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pair>div{min-width:0;padding:10px 12px;background:#f4f7f7;border-radius:6px}small{display:block;color:#506d69}
+.moves a{color:#006456;text-underline-offset:3px}.moves ol{padding-left:22px}.moves li{margin-top:12px}
+article:target{outline:3px solid #188272;scroll-margin:16px}
 .scope,article p,output,footer{font-size:13px}ul{padding-left:20px}li{margin:6px 0}
 summary{cursor:pointer;color:#165b55}pre{white-space:pre-wrap;font-size:12px}footer{margin-top:20px}
 @media(max-width:660px){main{padding:18px 14px}article,section{padding:14px}.pair{grid-template-columns:1fr;gap:6px}.counts span{width:46%}}
@@ -232,6 +258,9 @@ summary{cursor:pointer;color:#165b55}pre{white-space:pre-wrap;font-size:12px}foo
 """
 SCRIPT = """
 const buttons=document.querySelectorAll('button'), rows=document.querySelectorAll('article');
+for(const link of document.querySelectorAll('.moves a'))link.addEventListener('click',()=>{
+  if(document.getElementById(link.hash.slice(1))?.hidden)buttons[0].click();
+});
 for(const b of buttons)b.addEventListener('click',()=>{
   for(const other of buttons)other.setAttribute('aria-pressed',String(other===b));
   let count=0;
