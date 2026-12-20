@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from html import escape
 
-from . import files, instance, mods
+from . import files, instance, locations, mods
 from .audit import Audit
 from .difference import GAPS
 from .world import IDENTIFIER
@@ -54,11 +54,11 @@ def providers(folder, progress):
                     "declaredIdsAndAliases": len(labels)}
 
 
-def scan(world, target, progress=lambda _: None):
+def scan(world, target, progress=lambda _: None, *, local=False):
     world, target = files.directory(world), files.directory(target)
     files.disjoint(world, target)
     progress("只读清点旧世界的容器、物品和方块实体")
-    audit = Audit(world, set())
+    audit = Audit(world, set(), keep_positions=local is True)
     if audit.version != 3465:
         raise files.Refused("升级前预警仅支持 1.20.1 来源世界和 1.21.1 Fabric 目标")
     declarations, info = providers(target, progress)
@@ -103,14 +103,27 @@ def scan(world, target, progress=lambda _: None):
     totals = Counter(r["status"] for r in rows)
     gaps = audit.gaps()
     incomplete = bool(gaps or blind or invalid or not declarations or info["unreadable"])
-    return {"schema": "mcbridge.preflight/1", "sourceVersion": "1.20.1", "targetVersion": instance.GAME,
+    report = {"schema": "mcbridge.preflight/1", "sourceVersion": "1.20.1", "targetVersion": instance.GAME,
             "target": info, "gaps": gaps, "invalidIds": invalid, "blindStacks": blind,
             "totals": {k: totals[k] for k in STATUS}, "rows": rows, "incomplete": incomplete,
             "worldRetention": None, "limits": ["namespace_heuristic", "direct_slots_and_block_entities",
             "no_plain_blocks_entities_or_private_storage", "no_runtime_or_recovery_verdict"]}
+    if local is True:
+        report["mode"] = "local"
+        report["locations"] = locations.collect(audit, declarations)
+    return report
+
+
+def redact(report):
+    return {k: report[k] for k in ("schema", "sourceVersion", "targetVersion", "target", "gaps", "invalidIds",
+                                    "blindStacks", "totals", "rows", "incomplete", "worldRetention", "limits")}
 
 
 def html(report):
+    private = report.get("mode") == "local"
+    details = locations.render(report["locations"], STATUS) if private else ""
+    privacy = ("本机明细 · 含位置、注册名和角色摘要，请勿公开" if private else
+               "此报告列出命名空间，隐藏具体物品名、路径和坐标。")
     t, info = report["totals"], report["target"]
     title = ("暂停升级，先核对缺口" if t["absent"] else
              "有未核实的记录，请先复查" if report["incomplete"] or any(t[k] for k in STATUS if k != "direct")
@@ -130,15 +143,19 @@ def html(report):
     return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
-<title>MCBridge · 升级前预警</title><style>
+<title>MCBridge · 升级前预警{" · 本机明细" if private else ""}</title><style>
 body{{max-width:1110px;margin:auto;padding:26px 18px;color:#173a39;background:#f5f8f6;font:16px/1.7 system-ui,sans-serif}}
 h1{{font-size:clamp(24px,4vw,34px);margin:12px 0}}header{{border-bottom:2px solid #1b5854;padding-bottom:10px}}
 div{{overflow:auto}}table{{width:100%;border-collapse:collapse;background:white;font-size:15px}}
 td,th{{padding:12px;text-align:left;border-bottom:1px solid #d6e0df;overflow-wrap:anywhere}}
 th{{color:#164d48}}thead th{{background:#164d48;color:white}}td:nth-child(2),strong{{color:#8e361b}}
 td:last-child{{width:29%}}aside{{padding:12px 16px;background:#fff2df;border-left:4px solid #a85121}}
+article{{background:white;border:1px solid #d0ded9;padding:12px 18px;margin:14px 0;overflow-wrap:anywhere}}
+article h3,article p{{margin:6px 0}}article small{{color:#91400e}}.stack{{border-top:1px solid #dae3de;padding-top:8px}}
+@media print{{.stack,h3{{break-inside:avoid}}}}
 @media(max-width:740px){{table{{min-width:760px}}}}@media print{{div{{overflow:visible}}table{{min-width:0;font-size:11px}}td,th{{padding:5px}}}}
 </style><header>MCBridge　/　升级前预警　·　1.20.1 → Fabric 1.21.1</header>
+{"<p><strong>"+privacy+"</strong></p>" if private else ""}
 <h1>{title}</h1><aside>未找到同名 ID 的命名空间 <strong>{t["absent"]}</strong> 个，另有 {t["alias"]+t["nested"]+t["review"]} 个需复查。{warning}
 注册名前缀可能与模组 ID 不同。缺口不等于损失，同名也不保证可用。</aside>
 <p>目标目录共 {info["files"]} 个 JAR，跳过仅限服务端的文件 {info["serverOnly"]} 个，描述未读全 {info["unreadable"]} 个。
@@ -147,6 +164,7 @@ td:last-child{{width:29%}}aside{{padding:12px 16px;background:#fff2df;border-lef
 <th>未解码方块实体</th><th>建议</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <p>容器按容器的注册名前缀统计，内含堆数包括原版物品。物品按自己的注册名前缀统计，含直接槽位、随身和末影库存。
 同一堆可能出现在两列，不能相加。未解码方块实体不代表空容器。</p>
+{details}
 <h2>还需查什么</h2><p>疑似嵌套或网络存储物品 {report["blindStacks"]} 堆，格式不明的标识 {report["invalidIds"]} 条。{gaps}。</p>
-<p>未检查普通方块、实体、内层库存和模组私有存储。此报告列出命名空间，隐藏具体物品名、路径和坐标。
+<p>未检查普通方块、实体、内层库存和模组私有存储。{privacy}
 没有运行游戏或读取目标存档。请保留原件，在独立副本中验证存盘、重启和实际取用。</p></html>"""

@@ -66,12 +66,14 @@ def drawer_items(block, version, audit):
 
 
 class Audit:
-    def __init__(self, world, placeholders, expected=()):
+    def __init__(self, world, placeholders, expected=(), *, keep_positions=False):
         self.placeholders = placeholders
         self.targets = defaultdict(list)
         self.states = {}
         self.extra = {}
         self.unknown = Counter()
+        self.unknown_positions = {}
+        self.keep_positions = keep_positions
         self.unconverted = set()
         self.older_players = set()
         self.observed = set()
@@ -128,6 +130,8 @@ class Audit:
             self.extra[key] = (name, items)
             return
         self.unknown[name] += 1
+        if self.keep_positions:
+            self.unknown_positions[key] = name
         if key in self.targets.get((dim, pos[0] // 16, pos[2] // 16), ()):
             self.extra[key] = (name, None)
 

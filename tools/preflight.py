@@ -12,9 +12,10 @@ def main():
     parser.add_argument("world")
     parser.add_argument("mods")
     parser.add_argument("--format", choices=("json", "html"), default="json")
+    parser.add_argument("--local", action="store_true", help="含坐标、具体物品和角色摘要，请勿公开")
     args = parser.parse_args()
     try:
-        result = preflight.scan(args.world, args.mods)
+        result = preflight.scan(args.world, args.mods, local=args.local)
     except mods.ERRORS as exc:
         message = str(exc) if isinstance(exc, Refused) and not any(
             mark in str(exc) for mark in ("/", "\\")) else "读取失败，请检查世界和目标模组目录。"

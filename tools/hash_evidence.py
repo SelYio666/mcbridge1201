@@ -564,6 +564,7 @@ FILES = [
     "tools/test_compare.py",
     "tools/preflight.py",
     "tools/migration/preflight.py",
+    "tools/migration/locations.py",
     "tools/test_preflight.py",
     "docs/desktop.md",
     "tools/build_desk.py",

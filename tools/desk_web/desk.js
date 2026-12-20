@@ -131,7 +131,16 @@ function review(data) {
     } else body.append(node("p","未找到成对的 mods 目录，本次跳过模组检查。"));
     if (data.hasPreflight) {
       const group=option("usePreflight","升级前预警 · 旧世界对照目标模组",!data.hasWorlds);
-      group.append(node("p","适用于 1.20.1 旧世界和 Fabric 1.21.1 目标。只读所选目录，报告列出模组命名空间，不含具体物品名和坐标。"));
+      group.append(node("p","适用于 1.20.1 旧世界和 Fabric 1.21.1 目标。默认只读，预警摘要隐藏具体物品名和坐标。"));
+      const privateBox=option("preflightLocal","另生成本机处理清单，显示坐标和槽位",false);
+      privateBox.append(node("p","含物品注册名和角色摘要，请勿公开。只在旧版副本中处理重要物品。"));
+      const toggle=group.querySelector("input");
+      privateBox.hidden=!toggle.checked;
+      toggle.onchange=()=>{
+        privateBox.hidden=!toggle.checked;
+        if (!toggle.checked) $("preflightLocal").checked=false;
+      };
+      group.append(privateBox);
       body.append(group);
     }
     if (data.hasPreflight || data.hasWorlds) body.append(worldPicker("source","旧版世界"));
@@ -355,7 +364,12 @@ function done(result, files) {
       numbers([["未见同名 ID",t.absent,true],["待核对",t.alias+t.nested+t.review,true],["有同名声明",t.direct]]),
       node("p","按命名空间计数，不能推算物品损失。仅覆盖所选目录，更换目标文件后请重查。"));
     if (w.incomplete) box.append(node("p","有未读全的文件或未覆盖内容，请查看报告。","notice"));
-    box.append(links(files,"preflight"));
+    box.append(node("h3","预警摘要 · 隐藏具体位置"),links(files,"preflight"));
+    if (w.locationCount !== undefined) {
+      box.append(node("h3","本机处理清单 · "+w.locationCount+" 组"),
+        node("p","含具体位置、物品注册名和角色摘要，请勿公开。槽号以存档为准。","notice"),
+        links(files,"preflight-local"));
+    }
     area.append(box);
   }
   if (result.world) {
@@ -440,7 +454,8 @@ $("setup").onsubmit = e => {
 $("review").onsubmit = e => {
   e.preventDefault();
   const data = {ticket:plan.ticket,worlds:!!$("useWorlds")?.checked,mods:!!$("useMods")?.checked};
-  if ($("usePreflight")?.checked) Object.assign(data,{preflight:true,source:$("sourceWorld").value});
+  if ($("usePreflight")?.checked) Object.assign(data,{preflight:true,source:$("sourceWorld").value,
+    preflightLocal:$("preflightLocal").checked});
   if(data.worlds) Object.assign(data,{source:$("sourceWorld").value,target:$("targetWorld").value,
     local:$("local").checked,markers:$("markers").value.split(/\s+/).filter(Boolean)});
   submit("run",data);

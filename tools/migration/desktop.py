@@ -192,10 +192,16 @@ def run(plan, data, progress):
         source = Path(saved["copies"]["baseline"])
     if data.get("preflight") is True:
         try:
-            preview = preflight.scan(source / data["source"], target / plan["target"]["mods"], progress)
+            result = preflight.scan(source / data["source"], target / plan["target"]["mods"], progress,
+                                    local=data.get("preflightLocal") is True)
+            preview = preflight.redact(result)
             report["preflight"] = {k: preview[k] for k in ("totals", "incomplete", "target")}
             documents["preflight.html"] = preflight.html(preview)
             documents["preflight.json"] = as_json(preview)
+            if result.get("mode") == "local":
+                report["preflight"]["locationCount"] = len(result["locations"])
+                documents["preflight-local.html"] = preflight.html(result)
+                documents["preflight-local.json"] = as_json(result)
         except mods.ERRORS as exc:
             report["errors"].append("升级前预警未完成。" + explain(exc))
     if data.get("mods") is True:
