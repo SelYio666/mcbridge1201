@@ -112,22 +112,52 @@ def backpack_html(record):
             f'{"".join(lines)}</section>')
 
 
+def slot_link(endpoint):
+    path = endpoint["path"]
+    anchor = f'{endpoint["ref"]}-s{path[0]}'
+    label = f'{endpoint["ref"]} · {GROUP[endpoint["group"]]} · 槽 {" → ".join(map(str, path))}'
+    return f'<a href="#{h(anchor)}">{h(label)}</a>'
+
+
+def balance_html(balance):
+    if not balance:
+        return ""
+    if balance["state"] == "unknown_seed":
+        return "<p>无法核对世界种子，未计算物品总量。</p>"
+    notice = (f'另跳过 {balance["excludedGroups"]} 组库存和 {balance["excludedSlots"]} 处槽位。'
+              '缺读范围见页末。减少可能来自转存、消耗或未覆盖的库存，不能据此判定丢失。')
+    if balance["state"] == "no_data":
+        return f'<section><b>没有可比物品记录，无法判断总量变化。</b><p>{notice}</p></section>'
+    labels = {"decreased": "减少", "attributes": "数量相同，属性分布不同", "increased": "增加",
+              "repacked": "数量相同，分堆变化", "steady": "总量与分布相同"}
+    lines, steady = [], []
+    for row in sorted(balance["rows"], key=lambda r: list(labels).index(r["status"])):
+        title = labels[row["status"]]
+        if row["delta"]:
+            title += f' {abs(row["delta"])}'
+        label = row.get("id", row["label"])
+        links = "　".join(f'{slot_link(s)}（{s["before"]} → {s["after"]}）' for s in row["samples"])
+        evidence = (f'<details><summary>变化槽位 {row["changedSlots"]} 处，列出前 {len(row["samples"])} 处</summary>'
+                    f'{links}</details>' if links else "")
+        dest = steady if row["status"] == "steady" else lines
+        dest.append(f'<li><b>{h(label)} · {title}</b>　{row["before"]} → {row["after"]} 件'
+                    f'（{row["beforeStacks"]} → {row["afterStacks"]} 堆）{evidence}</li>')
+    same = (f'<details><summary>总量与分布相同的 {len(steady)} 种物品，位置仍可能变化</summary>'
+            f'<ul>{"".join(steady)}</ul></details>' if steady else "")
+    return (f'<section class="balance"><b>可比库存总量 · {len(balance["rows"])} 种物品</b>'
+            f'<p>按注册名分别汇总，只计可比槽位和已读主仓。{notice}</p>'
+            f'<ul>{"".join(lines)}</ul>{same}</section>')
+
+
 def moves_html(moves):
     if not moves:
         return ""
-
-    def link(endpoint):
-        path = endpoint["path"]
-        anchor = f'{endpoint["ref"]}-s{path[0]}'
-        label = f'{endpoint["ref"]} · {GROUP[endpoint["group"]]} · 槽 {" → ".join(map(str, path))}'
-        return f'<a href="#{h(anchor)}">{h(label)}</a>'
-
     lines = []
     for move in moves:
         label = f'{move.get("id", "物品")} × {move["count"]}'
         lines.append(f'<li><b>{h(label)}</b><div class="pair">'
-                     f'<div><small>来源</small>{link(move["source"])}</div>'
-                     f'<div><small>可能去向</small>{link(move["target"])}</div></div></li>')
+                     f'<div><small>来源</small>{slot_link(move["source"])}</div>'
+                     f'<div><small>可能去向</small>{slot_link(move["target"])}</div></div></li>')
     return (f'<section class="moves"><b>可能移位 · {len(moves)} 堆</b>'
             '<p>在可比范围内，两端各找到一堆标识和已查属性一致、数量相同的物品。'
             '点击槽位查看原始差异。仍需在副本核实，不能据此认定物品已保留。</p>'
@@ -221,6 +251,7 @@ def html(report):
 <h1>存档中哪些物品变了？</h1>
 {warning}
 {moves_html(report.get("possibleMoves"))}
+{balance_html(report.get("quantityBalance"))}
 {summary}
 <p>按原位置和槽位对照两份离线副本。{seed}，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
 <nav aria-label="按结果筛选">{''.join(buttons)}</nav>
@@ -249,7 +280,8 @@ section.risk{background:#fff4eb;border-left:5px solid #a9321d;color:#792611}.ris
 strong,.gaps b{color:#895712}article[data-status=changed] strong,article[data-status=placeholder] strong{color:#a9321d}
 article[data-status=aligned] strong{color:#006353}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pair>div{min-width:0;padding:10px 12px;background:#f4f7f7;border-radius:6px}small{display:block;color:#506d69}
-.moves a{color:#006456;text-underline-offset:3px}.moves ol{padding-left:22px}.moves li{margin-top:12px}
+.balance a,.moves a{color:#006456;text-underline-offset:3px}.moves ol{padding-left:22px}.moves li{margin-top:12px}
+.balance details{font-size:14px}.balance li{padding:5px 0}
 article:target{outline:3px solid #188272;scroll-margin:16px}
 .scope,article p,output,footer{font-size:13px}ul{padding-left:20px}li{margin:6px 0}
 summary{cursor:pointer;color:#165b55}pre{white-space:pre-wrap;font-size:12px}footer{margin-top:20px}
@@ -258,7 +290,7 @@ summary{cursor:pointer;color:#165b55}pre{white-space:pre-wrap;font-size:12px}foo
 """
 SCRIPT = """
 const buttons=document.querySelectorAll('button'), rows=document.querySelectorAll('article');
-for(const link of document.querySelectorAll('.moves a'))link.addEventListener('click',()=>{
+for(const link of document.querySelectorAll('.moves a,.balance a'))link.addEventListener('click',()=>{
   if(document.getElementById(link.hash.slice(1))?.hidden)buttons[0].click();
 });
 for(const b of buttons)b.addEventListener('click',()=>{

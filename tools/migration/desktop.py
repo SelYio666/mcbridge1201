@@ -225,6 +225,7 @@ def run(plan, data, progress):
                                "legacyConflicts": diff["legacyConflicts"],
                                "conflictingSlots": diff["conflictingSlots"],
                                "possibleMoveCount": len(diff["possibleMoves"]),
+                               "quantityBalance": {k: v for k, v in diff["quantityBalance"].items() if k != "rows"},
                                "gaps": [diff[k]["gaps"] for k in ("source", "target")]}
             documents["world.html"] = difference.html(diff)
             documents["world.json"] = as_json(diff)

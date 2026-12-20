@@ -386,6 +386,14 @@ function done(result, files) {
       if (w.legacyConflicts) box.append(node("p","暂停升级。目标有 "+w.legacyConflicts+" 个外槽保留旧背包库存字段，请先复核，不要直接写回。","notice"));
       if (w.conflictingSlots) box.append(node("p","同格不同 · "+w.conflictingSlots+" 个内槽的新旧记录在物品标识或数量上不同。请查看目标背包的两份记录，不能相加。","notice"));
       if (w.possibleMoveCount) box.append(node("p","可能移位 · "+w.possibleMoveCount+" 堆物品。打开存档报告查看原槽和目标槽。仍需在副本中核实，原差异已保留。"));
+      const balance = w.quantityBalance;
+      if (balance.state === "observed") {
+        const q = balance.summary;
+        box.append(node("h3","可比库存总量 · 按物品种类计"),
+          numbers([["数量减少",q.decreased,true],["数量增加",q.increased],["等量属性变化",q.attributes,true],
+                   ["等量分堆变化",q.repacked],["总量与分布相同",q.steady]]),
+          node("p","共跳过 "+balance.excludedGroups+" 组库存和 "+balance.excludedSlots+" 处槽位。仅统计可比范围，减少不代表永久丢失。打开报告核对具体数量。"));
+      } else box.append(node("p",balance.state === "unknown_seed" ? "无法核对世界种子，未计算物品总量。" : "没有可比物品记录，无法判断总量变化。"));
       if (w.inner.changed || w.inner.aligned || w.inner.unknown) {
         box.append(node("h3","内层主仓 · 按外层槽位计"),
           numbers([["有差异",w.inner.changed,true],["未核实",w.inner.unknown,true],["已查字段相符",w.inner.aligned]]),

@@ -255,6 +255,19 @@ class NestedTest(unittest.TestCase):
             self.assertEqual(len(report["possibleMoves"]), int(name == "modern"), name)
             self.assertEqual(report["legacyConflicts"], int(state != "read"))
 
+    def test_balance_split_inside_box_does_not_count_box(self):
+        make(self.old, 3465, chunk(contents=[box([]), stack(17, 2)]))
+        make(self.new, 3465, chunk(contents=[box([stack(5, 3)]), stack(12, 2)]))
+        row, = compare(self.old, self.new, local=True)["quantityBalance"]["rows"]
+        self.assertEqual((row["id"], row["delta"], row["status"]), ("minecraft:diamond", 0, "repacked"))
+        self.assertEqual(row["samples"][0]["path"], [0, 3])
+
+    def test_balance_excludes_both_sides_of_conflicting_storage(self):
+        report, _ = self.records(fixtures()[2][1])
+        balance = report["quantityBalance"]
+        self.assertEqual((balance["state"], balance["excludedSlots"], balance["rows"]), ("no_data", 1, []))
+        self.assertIn("暂停升级", difference.html(report))
+
     def test_two_nested_records_count_one_outer_slot(self):
         b1, b2 = fixtures()[2][1], fixtures()[1][1]
         b2["Slot"] = 1

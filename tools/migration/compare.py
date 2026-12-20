@@ -215,6 +215,8 @@ def compare(source, target, *, placeholders=(), local=False):
         for slot, status, fields, flags, left, right in compare_group(key, old, new):
             if known_seeds and slot is not None:
                 moves.observe(left, right, reference, group, (slot,))
+            elif known_seeds and status in ("placeholder", "unverified"):
+                moves.excluded_groups += 1
             counts[status] += 1
             if status in ("unverified", "placeholder"):
                 group_checked = False
@@ -254,6 +256,7 @@ def compare(source, target, *, placeholders=(), local=False):
             "placeholderRules": sorted(set(placeholders)) if local else len(set(placeholders)),
             "totals": {name: counts[name] for name in ACTIONS}, "coverage": coverage,
             "possibleMoves": list(moves.candidates(local)),
+            "quantityBalance": moves.balance(local, known_seeds),
             "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
             "legacyConflicts": len({(ref, store["path"][0]) for ref, store in records}),
             "conflictingSlots": sum(bool(r["changes"]) for _, store in records for r in store["rows"]),

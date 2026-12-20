@@ -177,6 +177,80 @@ class ComparisonTest(unittest.TestCase):
         make(self.right, 3955, target(shifted), seed="no seed")
         self.assertEqual(self.result()["possibleMoves"], [])
 
+    def balance(self, left, right, **kwargs):
+        make(self.left, 3465, chunk(contents=left))
+        make(self.right, 3465, chunk(contents=right))
+        return self.result(**kwargs)["quantityBalance"]
+
+    def test_split_merge_and_redistribution_keep_slot_verdicts(self):
+        for before, after in [([17], [5, 12]), ([5, 12], [17]), ([5, 12], [9, 8])]:
+            report = self.balance([stack(n, i) for i, n in enumerate(before)],
+                                  [stack(n, i) for i, n in enumerate(after)])
+            row, = report["rows"]
+            self.assertEqual((row["before"], row["after"], row["delta"]), (17, 17, 0))
+            self.assertEqual((row["beforeStacks"], row["afterStacks"]), (len(before), len(after)))
+            self.assertEqual(row["status"], "repacked")
+            self.assertEqual(report["summary"]["repacked"], 1)
+            self.assertGreater(self.result()["totals"]["changed"], 0)
+
+    def test_partial_reduction_counts_stationary_copies_and_keeps_evidence(self):
+        row, = self.balance([stack(20), stack(11, 3)],
+                            [stack(4), stack(11, 1), stack(11, 3)])["rows"]
+        self.assertEqual((row["before"], row["after"], row["delta"]), (31, 26, -5))
+        self.assertEqual(row["status"], "decreased")
+        self.assertEqual([e["path"] for e in row["samples"]], [[0], [1]])
+        self.assertEqual(row["samples"][0]["before"], 20)
+        self.assertEqual(row["samples"][0]["after"], 4)
+        self.assertIn("减少 5", html(self.result()))
+
+    def test_different_ids_do_not_offset(self):
+        r = self.balance([stack(7)], [dict(stack(7), id="demo:amber")], local=True)
+        self.assertEqual({s["id"]: s["delta"] for s in r["rows"]},
+                         {"minecraft:diamond": -7, "demo:amber": 7})
+        self.assertEqual((r["summary"]["decreased"], r["summary"]["increased"]), (1, 1))
+        self.assertNotIn("demo:amber", json.dumps(self.result())+html(self.result()))
+
+    def test_same_quantity_with_changed_enchantments_is_separate(self):
+        item = pick(True)
+        del item["components"]["minecraft:enchantments"]
+        self.set_target(item)
+        public = self.result()
+        row, = public["quantityBalance"]["rows"]
+        self.assertEqual((row["status"], row["delta"]), ("attributes", 0))
+        self.assertIn("数量相同，属性分布不同", html(public))
+        self.assertEqual(public["rows"][0]["changes"], ["enchants"])
+        self.assertNotIn("Secret", json.dumps(public)+html(public))
+
+    def test_repeated_attribute_variants_count_units_not_stacks(self):
+        worn = dict(stack(3), tag={"Damage": 1})
+        r = self.balance([worn, stack(5, 1)], [dict(worn, Count=5), stack(3, 1)])
+        self.assertEqual(r["rows"][0]["status"], "attributes")
+        r = self.balance([worn, stack(5, 1)], [dict(worn, Slot=1), stack(5)])
+        self.assertEqual(r["rows"][0]["status"], "steady")
+
+    def test_empty_unknown_and_blocked_are_not_zero_inventory(self):
+        r = self.balance([stack()], [dict(stack(), id=MARKER)], placeholders=[MARKER])
+        self.assertEqual((r["state"], r["excludedSlots"], r["rows"]), ("no_data", 1, []))
+        make(self.right, 3955, dict(target(), block_entities=[]))
+        r = self.result()["quantityBalance"]
+        self.assertEqual((r["excludedGroups"], r["rows"]), (1, []))
+        make(self.right, 3955, target(), seed="unknown")
+        self.assertEqual(self.result()["quantityBalance"]["state"], "unknown_seed")
+
+    def test_balance_links_are_bounded_but_amounts_complete(self):
+        r = self.balance([stack(4, i) for i in range(18)], [])
+        row, = r["rows"]
+        self.assertEqual((row["before"], row["after"], row["changedSlots"]), (72, 0, 18))
+        self.assertEqual(len(row["samples"]), 6)
+        self.assertIn('href="#G0001-s0"', html(self.result()))
+
+    def test_quantity_balance_between_inventory_groups(self):
+        make(self.left, 3465, chunk(contents=[stack(17)]), Player=dict(player(1), Inventory=[], EnderItems=[]))
+        make(self.right, 3465, chunk(contents=[stack(5)]), Player=dict(player(1), Inventory=[stack(12)], EnderItems=[]))
+        row, = self.result()["quantityBalance"]["rows"]
+        self.assertEqual((row["status"], row["before"], row["after"]), ("repacked", 17, 17))
+        self.assertEqual({s["group"] for s in row["samples"]}, {"container", "Inventory"})
+
     def test_type_and_amount_change(self):
         self.set_target(dict(pick(True), id="minecraft:stick", count=7))
         self.assertEqual(self.result()["rows"][0]["changes"], ["id", "count"])
