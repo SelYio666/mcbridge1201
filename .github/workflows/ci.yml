@@ -41,6 +41,9 @@ jobs:
       - name: Check preflight warnings before a target world exists
         run: python -B tools/test_preflight.py
 
+      - name: Check nested inventory read limits, redaction and legacy conflicts
+        run: python -B tools/test_nested.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 

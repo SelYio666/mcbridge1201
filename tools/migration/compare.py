@@ -74,6 +74,37 @@ def compare_item(left, right, flags):
     return ("changed" if changes else "aligned"), changes
 
 
+def compare_inner(left, right, local):
+    """Compare recognized main slots only. Never fold old custom data into a current bag."""
+    inner = [(s or {}).get("inner") for s in (left, right)]
+    if not any(inner):
+        return None
+    states = [s["state"] if s else "unknown" for s in inner]
+    result = {"state": "unknown", "source": states[0], "target": states[1], "rows": []}
+    if (states != ["read", "read"] or left["id"] != right["id"]
+            or any(set(s["flags"]) - {"nested_storage"} for s in (left, right))):
+        return result
+    result["state"] = "aligned"
+    groups = [{s["slot"]: s for s in store["items"]} for store in inner]
+    for slot in sorted(groups[0].keys() | groups[1].keys()):
+        a, b = (g.get(slot) for g in groups)
+        state, changes = compare_item(a, b, set())
+        child = compare_inner(a, b, local)
+        if child is not None:
+            # The outer item's format may differ even with equal main slots.
+            state = "unverified"
+        if state in ("unverified", "placeholder"):
+            result["state"] = "unknown"
+        elif state != "aligned" and result["state"] != "unknown":
+            result["state"] = "changed"
+        entry = {"slot": slot, "status": state, "changes": changes,
+                 "before": details(a, local), "after": details(b, local)}
+        if child is not None:
+            entry["inner"] = child
+        result["rows"].append(entry)
+    return result
+
+
 def compare_group(key, old, new):
     a, b = old.groups.get(key), new.groups.get(key)
     flags = set()
@@ -87,7 +118,7 @@ def compare_group(key, old, new):
         state = new.states.get(key)
         for value in (a[0] if a else None, b[0] if b else None, state):
             if value:
-                # A placed shulker box exposes its slots. An item containing one does not.
+                # Placed boxes expose direct slots. Item-form boxes are checked separately.
                 flags.update(risks(value) - {"nested_storage"})
                 if value in new.placeholders:
                     flags.add("placeholder")
@@ -161,6 +192,12 @@ def compare(source, target, *, placeholders=(), local=False):
                    "before": details(left, local), "after": details(right, local)}
             if "target_air" in flags:
                 row["action"] = "暂停升级，保留原档。在副本核对内容模组是否缺失、物品是否移位，再决定是否继续。"
+            inside = compare_inner(left, right, local)
+            if inside is not None:
+                row["inner"] = inside
+                row["action"] = "主仓与外层分开判断。请在副本打开并试取物品，保存重启后复查。"
+                if inside["target"] in ("legacy_only", "dual"):
+                    row["action"] = "暂停升级。先保留旧档，核对旧字段与实际主仓，避免写回覆盖。"
             if slot is None:
                 row["observedStackCounts"] = [len(r[1]) if r and r[1] is not None else None
                                               for r in (first, last)]
@@ -177,6 +214,9 @@ def compare(source, target, *, placeholders=(), local=False):
             "placeholderRules": sorted(set(placeholders)) if local else len(set(placeholders)),
             "totals": {name: counts[name] for name in ACTIONS}, "coverage": coverage,
             "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
+            "legacyConflicts": sum(r.get("inner", {}).get("target") in ("legacy_only", "dual") for r in rows),
+            "inner": {k: sum(r.get("inner", {}).get("state") == k for r in rows)
+                      for k in ("aligned", "changed", "unknown")},
             "rows": rows, "scope": "observed_direct_slots_only", "worldRetention": None,
             "limits": ["static_only", "hidden_runtime_placeholders", "unscanned_private_storage",
                        "no_world_identity_proof", "no_gameplay_guarantee"]}

@@ -363,6 +363,11 @@ function done(result, files) {
     box.append(node("h2","升级前预警"),node("p",message,"notice"),
       numbers([["未见同名 ID",t.absent,true],["待核对",t.alias+t.nested+t.review,true],["有同名声明",t.direct]]),
       node("p","按命名空间计数，不能推算物品损失。仅覆盖所选目录，更换目标文件后请重查。"));
+    if (w.inner.read || w.inner.unresolved) {
+      box.append(node("h3","背包与潜影盒等内部存储"),
+        numbers([["已读主仓",w.inner.read],["内层物品堆",w.inner.stacks],["未核实",w.inner.unresolved,true]]),
+        node("p","最多读取三层。主仓有记录不代表升级后一定能取用。"));
+    }
     if (w.incomplete) box.append(node("p","有未读全的文件或未覆盖内容，请查看报告。","notice"));
     box.append(node("h3","预警摘要 · 隐藏具体位置"),links(files,"preflight"));
     if (w.locationCount !== undefined) {
@@ -378,6 +383,12 @@ function done(result, files) {
       numbers([["有差异",t.changed,true],["占位",t.placeholder,true],["未核实",t.unverified,true],
                ["目标新增",t.added],["已查字段相符",t.aligned]]));
       if (w.stockedAtAir) box.append(node("p","暂停升级。目标中有 "+w.stockedAtAir+" 处原有物品的容器位置已读到空气，计入未核实。请保留原档并核对物品去向。","notice"));
+      if (w.legacyConflicts) box.append(node("p","暂停升级。目标有 "+w.legacyConflicts+" 个外槽保留旧背包库存字段，请先复核，不要直接写回。","notice"));
+      if (w.inner.changed || w.inner.aligned || w.inner.unknown) {
+        box.append(node("h3","内层主仓 · 按外层槽位计"),
+          numbers([["有差异",w.inner.changed,true],["未核实",w.inner.unknown,true],["已查字段相符",w.inner.aligned]]),
+          node("p","请打开报告核对残留旧字段和内槽变化。外层的未核实状态单独保留。"));
+      }
       if (w.gaps.some(x=>Object.keys(x).length)) box.append(node("p","有未覆盖范围，请查看报告底部的读取明细。","notice"));
     box.append(node("p","计数单位为槽位或整组记录。相符项不能证明整个存档安全。"),links(files,"world"));
     area.append(box);

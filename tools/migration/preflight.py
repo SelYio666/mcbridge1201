@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from html import escape
 
-from . import files, instance, locations, mods
+from . import files, instance, locations, mods, nested
 from .audit import Audit
 from .difference import GAPS
 from .world import IDENTIFIER
@@ -63,6 +63,7 @@ def scan(world, target, progress=lambda _: None, *, local=False):
         raise files.Refused("升级前预警仅支持 1.20.1 来源世界和 1.21.1 Fabric 目标")
     declarations, info = providers(target, progress)
     counts = defaultdict(Counter)
+    inner = {"read": 0, "stacks": 0, "unresolved": 0, "empty": 0}
     blind = invalid = 0
 
     def row(identifier):
@@ -83,12 +84,20 @@ def scan(world, target, progress=lambda _: None, *, local=False):
                     holder["containers"] += 1
                     holder["heldStacks"] += len(items)
         for item in items or ():
-            if set(item["flags"]) & {"nested_storage", "storage_network"}:
-                blind += 1
-            owner = row(item["id"])
-            if owner is not None:
-                owner["stacks"] += 1
-                owner["units"] += item["count"]
+            for path, entry in nested.walk(item):
+                store = entry.get("inner")
+                if store and store["state"] == "read":
+                    inner["read"] += 1
+                    inner["empty"] += int(not store["items"])
+                elif store:
+                    inner["unresolved"] += 1
+                    blind += 1
+                if path:
+                    inner["stacks"] += 1
+                owner = row(entry["id"])
+                if owner is not None:
+                    owner["innerStacks" if path else "stacks"] += 1
+                    owner["innerUnits" if path else "units"] += entry["count"]
     for identifier, number in audit.unknown.items():
         owner = row(identifier)
         if owner is not None:
@@ -98,13 +107,14 @@ def scan(world, target, progress=lambda _: None, *, local=False):
     for namespace, values in counts.items():
         status = declarations.get(namespace, "absent")
         rows.append({"namespace": namespace, "status": status,
-                     **{k: values[k] for k in ("containers", "heldStacks", "stacks", "units", "opaque")}})
+                     **{k: values[k] for k in ("containers", "heldStacks", "stacks", "units", "opaque",
+                                                "innerStacks", "innerUnits")}})
     rows.sort(key=lambda r: (list(STATUS).index(r["status"]), r["namespace"]))
     totals = Counter(r["status"] for r in rows)
     gaps = audit.gaps()
     incomplete = bool(gaps or blind or invalid or not declarations or info["unreadable"])
     report = {"schema": "mcbridge.preflight/1", "sourceVersion": "1.20.1", "targetVersion": instance.GAME,
-            "target": info, "gaps": gaps, "invalidIds": invalid, "blindStacks": blind,
+            "target": info, "gaps": gaps, "invalidIds": invalid, "blindStacks": blind, "inner": inner,
             "totals": {k: totals[k] for k in STATUS}, "rows": rows, "incomplete": incomplete,
             "worldRetention": None, "limits": ["namespace_heuristic", "direct_slots_and_block_entities",
             "no_plain_blocks_entities_or_private_storage", "no_runtime_or_recovery_verdict"]}
@@ -116,10 +126,11 @@ def scan(world, target, progress=lambda _: None, *, local=False):
 
 def redact(report):
     return {k: report[k] for k in ("schema", "sourceVersion", "targetVersion", "target", "gaps", "invalidIds",
-                                    "blindStacks", "totals", "rows", "incomplete", "worldRetention", "limits")}
+                                    "blindStacks", "inner", "totals", "rows", "incomplete", "worldRetention", "limits")}
 
 
 def html(report):
+    inner = report["inner"]
     private = report.get("mode") == "local"
     details = locations.render(report["locations"], STATUS) if private else ""
     privacy = ("本机明细 · 含位置、注册名和角色摘要，请勿公开" if private else
@@ -133,10 +144,11 @@ def html(report):
         kind = r["status"]
         rows.append(f'<tr><th>{escape(r["namespace"])}</th><td>{STATUS[kind]}</td>'
                     f'<td>{r["containers"]} 个 / {r["heldStacks"]} 堆</td>'
-                    f'<td>{r["stacks"]} 堆 / {r["units"]} 件</td><td>{r["opaque"]}</td>'
+                    f'<td>{r["stacks"]} 堆 / {r["units"]} 件</td>'
+                    f'<td>{r["innerStacks"]} 堆 / {r["innerUnits"]} 件</td><td>{r["opaque"]}</td>'
                     f'<td>{NOTES[kind]}</td></tr>')
     if not rows:
-        rows.append('<tr><td colspan="6">已读记录中没有可列出的非原版命名空间。</td></tr>')
+        rows.append('<tr><td colspan="7">已读记录中没有可列出的非原版命名空间。</td></tr>')
     gaps = "、".join(f"{GAPS[k][0]} {n}" for k, n in report["gaps"].items()) or "未记录其他扫描异常"
     warning = ("目标模组描述未读全或没有可识别的客户端声明。请先检查所选目录。"
                if info["unreadable"] or not info["declaredIdsAndAliases"] else "")
@@ -152,6 +164,7 @@ th{{color:#164d48}}thead th{{background:#164d48;color:white}}td:nth-child(2),str
 td:last-child{{width:29%}}aside{{padding:12px 16px;background:#fff2df;border-left:4px solid #a85121}}
 article{{background:white;border:1px solid #d0ded9;padding:12px 18px;margin:14px 0;overflow-wrap:anywhere}}
 article h3,article p{{margin:6px 0}}article small{{color:#91400e}}.stack{{border-top:1px solid #dae3de;padding-top:8px}}
+.inside{{background:#edf5f1;padding:10px 16px 10px 32px;border-left:3px solid #317b68}}.inside li+li{{margin-top:8px}}
 @media print{{.stack,h3{{break-inside:avoid}}}}
 @media(max-width:740px){{table{{min-width:760px}}}}@media print{{div{{overflow:visible}}table{{min-width:0;font-size:11px}}td,th{{padding:5px}}}}
 </style><header>MCBridge　/　升级前预警　·　1.20.1 → Fabric 1.21.1</header>
@@ -160,11 +173,13 @@ article h3,article p{{margin:6px 0}}article small{{color:#91400e}}.stack{{border
 注册名前缀可能与模组 ID 不同。缺口不等于损失，同名也不保证可用。</aside>
 <p>目标目录共 {info["files"]} 个 JAR，跳过仅限服务端的文件 {info["serverOnly"]} 个，描述未读全 {info["unreadable"]} 个。
 仅核对所选目录。替换文件或生成新草稿后，请重新扫描。</p>
-<div><table><thead><tr><th>命名空间</th><th>目标声明</th><th>容器 / 内含物品</th><th>物品堆 / 件数</th>
+<p>读取内层主仓 <b>{inner["read"]}</b> 个，共 <b>{inner["stacks"]}</b> 堆物品（含原版），其中无物品记录的主仓 {inner["empty"]} 个。
+另有 {inner["unresolved"]} 个内部存储未核实。下表只列非原版命名空间。</p>
+<div><table><thead><tr><th>命名空间</th><th>目标声明</th><th>容器 / 内含物品</th><th>直接物品</th><th>内层物品</th>
 <th>未解码方块实体</th><th>建议</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <p>容器按容器的注册名前缀统计，内含堆数包括原版物品。物品按自己的注册名前缀统计，含直接槽位、随身和末影库存。
 同一堆可能出现在两列，不能相加。未解码方块实体不代表空容器。</p>
 {details}
-<h2>还需查什么</h2><p>疑似嵌套或网络存储物品 {report["blindStacks"]} 堆，格式不明的标识 {report["invalidIds"]} 条。{gaps}。</p>
-<p>未检查普通方块、实体、内层库存和模组私有存储。{privacy}
+<h2>还需查什么</h2><p>格式不明的标识 {report["invalidIds"]} 条。{gaps}。</p>
+<p>仅尝试读取标准旅行背包的 27 格主仓和原版潜影盒，最多三层。未检查工具栏、升级件、普通方块、实体和其他模组私有存储。{privacy}
 没有运行游戏或读取目标存档。请保留原件，在独立副本中验证存盘、重启和实际取用。</p></html>"""

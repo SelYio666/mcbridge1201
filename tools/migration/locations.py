@@ -1,6 +1,7 @@
 """Opt-in source positions for the preflight report. Never serialize raw NBT or filenames."""
 from html import escape
 
+from .nested import MESSAGES, walk
 from .world import IDENTIFIER
 
 KINDS = {"Inventory": "随身库存", "EnderItems": "末影库存"}
@@ -33,6 +34,26 @@ def advice(status, flags, holder):
     return "".join(actions) or "在副本中核对原槽位。"
 
 
+def contents(item, declarations):
+    store = item["inner"]
+    result = {"state": store["state"]}
+    if store["state"] != "read":
+        return result
+    result["rows"] = []
+    for path, child in walk(item):
+        if not path:
+            continue
+        fields = child["attributes"]
+        entry = {"path": [item["slot"], *path], "id": child["id"], "count": child["count"],
+                 "status": classify(child["id"], declarations), "flags": child["flags"],
+                 "fields": {k: fields[k] for k in ("name", "damage", "enchants", "stored")} if fields else None}
+        if "inner" in child:
+            entry["innerState"] = child["inner"]["state"]
+            entry["innerStacks"] = len(child["inner"]["items"]) if entry["innerState"] == "read" else None
+        result["rows"].append(entry)
+    return result
+
+
 def collect(audit, declarations):
     records = []
 
@@ -48,6 +69,8 @@ def collect(audit, declarations):
                 continue
             found.append({"slot": item["slot"], "id": item["id"], "count": item["count"],
                           "status": status, "flags": flags, "action": advice(status, flags, holder)})
+            if "inner" in item:
+                found[-1]["inner"] = contents(item, declarations)
         if not found and holder in (None, "vanilla") and items is not None:
             return
         record = {"kind": kind, "items": found if items is not None else None}
@@ -68,7 +91,9 @@ def collect(audit, declarations):
         else:
             action = "检查以下物品，原槽位仅用于定位。"
         record["action"] = action
-        urgent = holder == "absent" or any(s["status"] == "absent" for s in found)
+        urgent = holder == "absent" or any(
+            s["status"] == "absent" or any(c["status"] == "absent" for c in s.get("inner", {}).get("rows", ()))
+            for s in found)
         record["priority"] = "first" if urgent else "review"
         records.append(record)
 
@@ -88,6 +113,37 @@ def slot_label(kind, slot):
         if 0 <= slot <= 8:
             return f'快捷栏第 {slot+1} 格 · 槽 {slot}'
     return f"槽 {slot}"
+
+
+def render_inner(inner, labels):
+    if inner["state"] != "read":
+        return f'<p class="inside">{MESSAGES[inner["state"]]}</p>'
+    lines = []
+    for child in inner["rows"]:
+        path = " → ".join(map(str, child["path"]))
+        fields = child["fields"]
+        notes = [labels[child["status"]]]
+        if child["status"] == "absent":
+            notes.append("物品本身有缺口，请核对模组，换箱仍有风险")
+        if fields is None:
+            notes.append("属性未核实")
+        else:
+            if fields["name"] is not None:
+                notes.append("名称 " + str(fields["name"]))
+            if fields["damage"]:
+                notes.append("损耗 " + str(fields["damage"]))
+            for key, title in (("enchants", "附魔"), ("stored", "书本附魔")):
+                notes.extend(f"{title} {k} {v}" for k, v in sorted(fields[key].items()))
+        if "innerState" in child:
+            if child["innerState"] != "read":
+                notes.append(MESSAGES[child["innerState"]])
+            elif child["innerStacks"] == 0:
+                notes.append("已读主仓无物品记录")
+        label = f'槽 {path}　{child["id"]} × {child["count"]}'
+        lines.append(f'<li><b>{escape(label)}</b><br>{escape(" · ".join(notes))}</li>')
+    if not lines:
+        return '<p class="inside">已读主仓无物品记录，其他仓位未检查。</p>'
+    return '<ul class="inside">' + "".join(lines) + "</ul>"
 
 
 def render(records, status):
@@ -110,8 +166,11 @@ def render(records, status):
             line = f'{slot_label(kind, item["slot"])}　{item["id"]} × {item["count"]}'
             parts.append(f'<p class="stack"><b>{escape(line)}</b> · {labels[item["status"]]}'
                          f'<br>{escape(item["action"])}</p>')
+            if "inner" in item:
+                parts.append(render_inner(item["inner"], labels))
         parts.append("</article>")
     content = "".join(parts) or "<p>本次没有可列出的定位记录，仍需检查未覆盖范围。</p>"
     return f"""<h2>旧版副本处理清单 · {len(records)} 组</h2>
 <p>先独立备份。只在旧版副本操作，保留原档。用页面查找定位注册名。槽号沿用存档记录，从 0 开始，
-可能与双箱或模组菜单的顺序不同。随身与末影库存按角色摘要区分。普通原版容器仅列相关槽位。</p>{content}"""
+可能与双箱或模组菜单的顺序不同。箭头从外到内，例如 0 → 5 表示外层第 0 槽所装物品的内部第 5 槽。
+随身与末影库存按角色摘要区分。普通原版容器仅列相关槽位。</p>{content}"""

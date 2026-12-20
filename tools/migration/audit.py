@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 import struct
 
 from .attributes import attributes, risks
+from .nested import attach
 from .world import scan_world, slots
 
 
@@ -97,7 +98,9 @@ class Audit:
         self.seed = settings.get("seed")
 
     def fields(self, obj, version):
-        return attributes(obj, version, self.placeholders)
+        result = attributes(obj, version, self.placeholders)
+        attach(result, obj, version, self.placeholders)
+        return result
 
     def chunk(self, dim, chunk):
         key = (dim, chunk["xPos"], chunk["zPos"])

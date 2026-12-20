@@ -2,6 +2,8 @@
 from html import escape
 import json
 
+from .nested import MESSAGES
+
 STATUS = {"placeholder": "占位", "changed": "有差异", "unverified": "未核实",
           "added": "目标新增", "aligned": "已查字段相符"}
 GROUP = {"container": "容器", "Inventory": "随身库存", "EnderItems": "末影库存",
@@ -15,7 +17,7 @@ LABELS = {
     "possible_placeholder": "疑似占位，需实测", "unreadable_or_conflict": "记录冲突或无法识别",
     "container_changed": "容器类型不同", "block_state_conflict": "方块状态与容器记录不一致",
     "group_not_found": "目标未找到同一库存", "source_not_found": "来源未找到同一库存",
-    "storage_network": "存储网络未展开", "nested_storage": "内层库存未展开",
+    "storage_network": "存储网络未展开", "nested_storage": "内层需单独核对",
     "malformed_fields": "属性格式不明", "mixed_format": "新旧字段混用",
     "extra_enchantment_data": "附魔含未解析字段",
 }
@@ -56,6 +58,23 @@ def stack(value):
     return " · ".join(parts)
 
 
+def inner_html(delta):
+    if not delta:
+        return ""
+    title = {"unknown": "主仓未核实", "changed": "主仓有差异", "aligned": "主仓已查字段相符"}[delta["state"]]
+    notes = [f"{label} · {MESSAGES[delta[key]]}" for key, label in (("source", "来源"), ("target", "目标"))
+             if delta[key] != "read"]
+    lines = []
+    for item in delta["rows"]:
+        fields = "、".join(LABELS.get(key, key) for key in item["changes"])
+        lines.append(f'<li>内槽 {item["slot"]} · {STATUS[item["status"]]}　{h(fields)}'
+                     f'<br>来源　{h(stack(item["before"]))}<br>目标　{h(stack(item["after"]))}'
+                     f'{inner_html(item.get("inner"))}</li>')
+    if not lines and delta["state"] == "aligned":
+        notes.append("两份已读主仓均无物品记录。")
+    return f'<section><b>{title}</b><p>{h(" ".join(notes))}</p><ul>{"".join(lines)}</ul></section>'
+
+
 def row_html(row):
     status = row["status"]
     label = f"{row['ref']} · {GROUP[row['group']]}"
@@ -73,7 +92,8 @@ def row_html(row):
     return (f'<article data-status="{status}"><div class="head"><b>{h(label)}</b>'
             f'<strong>{STATUS[status]}</strong></div><h3>{h("、".join(changes) or "未发现所查字段差异")}</h3>'
             f'<div class="pair"><div><small>来源</small>{h(left)}</div>'
-            f'<div><small>目标</small>{h(right)}</div></div><p>{h(row["action"])}</p>{local}</article>')
+            f'<div><small>目标</small>{h(right)}</div></div>{inner_html(row.get("inner"))}'
+            f'<p>{h(row["action"])}</p>{local}</article>')
 
 
 def observations(record, caption, local):
@@ -103,6 +123,10 @@ def html(report):
     local = report["mode"] == "local"
     mode = "本地明细 · 含位置与名称，请勿公开" if local else "脱敏版 · 隐藏位置、角色标识和名称原文"
     total = len(report["rows"])
+    inside = report.get("inner", {})
+    summary = (f'<section><b>内层主仓</b>　有差异 {inside["changed"]}　未核实 {inside["unknown"]}　'
+               f'已查字段相符 {inside["aligned"]}<p>按外层槽位统计。外层仍可能未核实，须另查实际取用。</p></section>'
+               if any(inside.values()) else "")
     buttons = [f'<button data-key="all" aria-pressed="true">全部 {total}</button>']
     for key, title in STATUS.items():
         number = report["totals"][key]
@@ -115,7 +139,11 @@ def html(report):
     warning = (f'<section class="risk"><b>暂停升级 · {count} 处原有物品的容器位置已读到空气</b>'
                '<p>这些位置计入未核实。请保留原档，检查缺失的模组和物品去向。无法据此判定永久损失。</p></section>'
                if count else "")
+    if report.get("legacyConflicts"):
+        warning += (f'<section class="risk"><b>暂停升级 · {report["legacyConflicts"]} 个外槽发现旧背包库存字段</b>'
+                    '<p>请检查下方旧字段残留或新旧并存的记录，在副本中验证能否取出。不要直接合并或覆盖。</p></section>')
     ordered = sorted(report["rows"], key=lambda row: ("target_air" not in row["flags"],
+                                                      row.get("inner", {}).get("target") not in ("legacy_only", "dual"),
                                                       list(STATUS).index(row["status"])))
     rows = "".join(map(row_html, ordered)) or "<p>没有可列出的库存。请核对输入目录和缺读范围。</p>"
     marker_count = len(report["placeholderRules"]) if local else report["placeholderRules"]
@@ -128,6 +156,7 @@ def html(report):
 <body><main><header><b>MCBridge</b><span>{mode}</span></header>
 <h1>存档中哪些物品变了？</h1>
 {warning}
+{summary}
 <p>按原位置和槽位对照两份离线副本。{seed}，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
 <nav aria-label="按结果筛选">{''.join(buttons)}</nav>
 <p class="scope">下列比例只针对来源里已枚举的库存和物品堆。查到差异也算完成核对。全世界资产总量未知，无法给出保留率。</p>
@@ -135,7 +164,7 @@ def html(report):
 <h2>逐项核对</h2><p>每行对应一个直接槽位，或一组空库存、无法逐槽比对的记录。冲突项与占位均不计入相符。</p>
 <output aria-live="polite">显示 {total} 条</output>{rows}
 <h2>读取范围与下一步</h2><div class="pair">{check}</div>
-<footer>指定了 {marker_count} 个占位标识。只在运行时出现的占位可能无法从磁盘识别。未展开嵌套库存与存储网络，未验证机器、任务或实际取用。升级前请独立备份。</footer>
+<footer>指定了 {marker_count} 个占位标识。只在运行时出现的占位可能无法从磁盘识别。仅查已识别的旅行背包主仓和潜影盒，未验证存储网络、机器、任务或实际取用。升级前请独立备份。</footer>
 </main><script>{SCRIPT}</script></body></html>"""
 
 

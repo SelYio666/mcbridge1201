@@ -195,7 +195,7 @@ def run(plan, data, progress):
             result = preflight.scan(source / data["source"], target / plan["target"]["mods"], progress,
                                     local=data.get("preflightLocal") is True)
             preview = preflight.redact(result)
-            report["preflight"] = {k: preview[k] for k in ("totals", "incomplete", "target")}
+            report["preflight"] = {k: preview[k] for k in ("totals", "incomplete", "target", "inner")}
             documents["preflight.html"] = preflight.html(preview)
             documents["preflight.json"] = as_json(preview)
             if result.get("mode") == "local":
@@ -221,7 +221,8 @@ def run(plan, data, progress):
             diff = compare(source / data["source"], target / data["target"],
                            placeholders=data.get("markers", []), local=data.get("local") is True)
             report["world"] = {"mode": diff["mode"], "totals": diff["totals"],
-                               "stockedAtAir": diff["stockedAtAir"],
+                               "stockedAtAir": diff["stockedAtAir"], "inner": diff["inner"],
+                               "legacyConflicts": diff["legacyConflicts"],
                                "gaps": [diff[k]["gaps"] for k in ("source", "target")]}
             documents["world.html"] = difference.html(diff)
             documents["world.json"] = as_json(diff)
