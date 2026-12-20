@@ -13,7 +13,7 @@ import webbrowser
 
 sys.dont_write_bytecode = True
 
-from migration import desktop, difference, files, instance, releases
+from migration import desktop, difference, files, instance, releases, solver
 from migration.files import Refused
 
 WEB = Path(__file__).resolve().parent / "desk_web"
@@ -50,11 +50,12 @@ class Desk:
                 return {}
             if self.stop.is_set() or self.picking or self.state["phase"] == "busy":
                 raise Refused("任务正在运行，请等待完成")
-            if action in ("audit", "assemble"):
+            if action in ("audit", "assemble", "solve"):
                 last = self.state
                 name = "mods.json" if action == "audit" else "audit.json"
                 path = last.get("links", {}).get(name)
                 if (not path or last["phase"] != "done" or not self.inputs
+                        or (action == "solve" and ("draft" not in last["result"] or data.get("confirm") is not True))
                         or data.get("report") != path or (action == "assemble" and
                             (data.get("confirm") is not True or "draft" in last["result"]))):
                     raise Refused("请重新确认当前报告和生成范围")
@@ -78,7 +79,7 @@ class Desk:
             if action == "pick":
                 self.picking = True
                 response = queue.Queue()
-                self.dialogs.put((data.get("kind") == "pack", response))
+                self.dialogs.put((data.get("kind"), response))
             elif action in ("prepare", "run"):
                 if action == "run":
                     if not self.plan or data.get("ticket") != self.plan["ticket"]:
@@ -113,7 +114,20 @@ class Desk:
             if "workspace" in plan:
                 roots.append(Path(plan["workspace"]))
             target = files.directory(roots[1] / plan["target"]["mods"])
-            if action == "audit":
+            if action == "solve":
+                jdk = desktop.folder(data.get("jdk"))
+                path = desktop.absolute(data.get("loader"))
+                loader = files.directory(path.parent) / path.name
+                report = solver.verify(result["draft"], json.loads(docs[links["audit.json"]]),
+                                       jdk, loader, self.progress)
+                for ext, content in (("html", solver.render(report)), ("json", desktop.as_json(report))):
+                    name = "resolution." + ext
+                    docs.pop(links.get(name), None)
+                    links[name] = "/report/" + secrets.token_urlsafe(20) + "/" + name
+                    docs[links[name]] = content
+                result["resolution"] = {**{k: report[k] for k in ("status", "unused", "aliases", "checks")},
+                                        "selected": len(report["selected"])}
+            elif action == "audit":
                 incoming = desktop.folder(data["incoming"]) if data.get("incoming") else None
                 online = json.loads(docs[links["releases.json"]]) if "releases.json" in links else None
                 if incoming:
@@ -134,6 +148,9 @@ class Desk:
                                    ("missing", "breaks", "conflict")][:4]
                 result["audit"] = brief
                 result.pop("draft", None)
+                result.pop("resolution", None)
+                for ext in ("html", "json"):
+                    docs.pop(links.pop("resolution."+ext, None), None)
                 self.incoming = incoming
             else:
                 report = json.loads(docs[links["audit.json"]])
@@ -144,6 +161,10 @@ class Desk:
             result.pop("draftError", None)
         except Exception as exc:
             links, docs = dict(last["links"]), dict(self.documents)
+            if action in ("solve", "audit"):
+                result.pop("resolution", None)
+                for ext in ("html", "json"):
+                    docs.pop(links.pop("resolution."+ext, None), None)
             if action == "audit":
                 for key in ("audit.json", "audit.html"):
                     docs.pop(links.pop(key, None), None)
@@ -172,9 +193,9 @@ class Desk:
                 links[name] = "/report/" + secrets.token_urlsafe(20) + "/" + name
                 additions[links[name]] = value
             result["online"] = {key: report[key] for key in ("updated", "totals", "incomplete", "stop")}
-            for key in ("audit", "draft", "draftError"):
+            for key in ("audit", "draft", "draftError", "resolution"):
                 result.pop(key, None)
-            for key in ("audit.json", "audit.html"):
+            for key in ("audit.json", "audit.html", "resolution.json", "resolution.html"):
                 links.pop(key, None)
             self.incoming = None
             result.pop("lookupError", None)
@@ -215,7 +236,7 @@ class Desk:
             self.last_seen = time.monotonic()
 
 
-def pick(pack):
+def pick(kind):
     import tkinter as tk
     from tkinter import filedialog
     window = tk.Tk()
@@ -223,7 +244,10 @@ def pick(pack):
         window.withdraw()
         window.attributes("-topmost", True)
         window.update()
-        if pack:
+        if kind == "loader":
+            return filedialog.askopenfilename(parent=window, title="选择 Fabric Loader 0.16.10",
+                                              filetypes=[("Fabric Loader", "*.jar")])
+        if kind == "pack":
             return filedialog.askopenfilename(parent=window, title="选择整合包索引",
                                               filetypes=[("Modrinth 整合包", "*.mrpack")])
         return filedialog.askdirectory(parent=window, title="选择本机目录", mustexist=True)

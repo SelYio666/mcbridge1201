@@ -51,6 +51,7 @@ def main():
                   (copying, "licenses/pyinstaller")]
         for filename in ("desk.js", "desk.css", "example.json", "index.html"):
             assets.append((ROOT / "tools/desk_web" / filename, "desk_web"))
+        assets.append((ROOT / "tools/ResolveProbe.java", "."))
         for notice in (prefix / "tcl").glob("*/license.terms"):
             assets.append((notice, "licenses/" + notice.parent.name))
         for source, dest in assets:

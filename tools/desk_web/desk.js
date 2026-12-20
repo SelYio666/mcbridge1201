@@ -210,7 +210,7 @@ function lookupBox(result, files) {
   }
   return section;
 }
-function draftFolder(title, hint, preset) {
+function draftFolder(title, hint, preset, kind="folder") {
   const field=node("div",undefined,"field"), path=node("div",undefined,"path");
   const input=node("input"), button=node("button","浏览…");
   input.placeholder=hint;
@@ -220,7 +220,7 @@ function draftFolder(title, hint, preset) {
   button.onclick=async()=>{
     picking=true;controls(true);
     try {
-      const picked=await api("pick",{kind:"folder"});
+      const picked=await api("pick",{kind});
       if (picked.path) {input.value=picked.path;input.dispatchEvent(new Event("input"));}
     } catch(e) {warn(e.message);}
     finally {picking=false;controls(false);}
@@ -264,7 +264,37 @@ function instanceBox(result, files) {
   for (const i of audit.alerts) box.append(node("p",i.mod+" · "+(i.kind==="breaks"?"声明冲突":"需要")+" "+i.name+" "+JSON.stringify(i.rule)+"，发现 "+(i.actual.join("、")||"无匹配项"),"notice"));
   if (t.notices) box.append(node("p","另有 "+t.notices+" 条文件或清单提示，详情见报告。"));
   box.append(links(files,"audit"));
-  if (draft) return box;
+  if (draft) {
+    const solved=result.resolution;
+    const block=node("div",undefined,"group");
+    block.append(node("h3","Fabric 依赖解析"));
+    if (solved) {
+      const status = {resolved:"依赖解析通过",blocked:"依赖解析被阻止",partial:"有文件未参与解析"};
+      block.append(node("p",status[solved.status]+" · 选中 "+solved.selected+" 个组件（含内置组件）。"));
+      for (const item of solved.unused.slice(0,8)) {
+        const aliases=solved.aliases[item.id];
+        block.append(node("p",item.id+" "+item.version+" 未被选中。"+(aliases?"同名标识由 "+aliases.join("、")+" 提供。":""),"notice"));
+      }
+      for (const hint of solved.checks) block.append(node("p",hint));
+      block.append(node("p","解析只验证组件选择，不证明功能等价或能进入游戏。"),links(files,"resolution"));
+    } else if (audit.loader!=="0.16.10") {
+      block.append(node("p","本版仅支持 Fabric Loader 0.16.10 的可选解析。其他版本请参考静态报告。"));
+    } else {
+      const jdk=draftFolder("可信的 JDK 21 安装目录","包含 bin 和 jmods 的目录");
+      const loader=draftFolder("Fabric Loader 0.16.10","选择本机的 fabric-loader-0.16.10.jar","","loader");
+      const solve=node("button","运行本机依赖解析","primary");
+      solve.onclick=()=>{
+        if (!jdk.input.value.trim()) return jdk.input.focus();
+        if (!loader.input.value.trim()) return loader.input.focus();
+        if(confirm("将运行所选 JDK 的 Java 和校验通过的 Fabric Loader。请确认 JDK 来自可信来源。"))
+          submit("solve",{report:files["audit.json"],jdk:jdk.input.value.trim(),loader:loader.input.value.trim(),confirm:true});
+      };
+      block.append(node("p","可选。使用临时副本核对哪些组件会被选中。不会启动游戏或执行模组入口。请确保临时盘有足够空间。"),
+        jdk.field,loader.field,solve);
+    }
+    box.append(block);
+    return box;
+  }
   if (!audit.canBuild) {
     box.append(node("p","暂不能生成。请提供对应的目标 .mrpack，确认目标文件完整且可以读取。","notice"));
     return box;

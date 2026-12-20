@@ -44,6 +44,9 @@ jobs:
         - name: Check isolated Fabric instance drafts
           run: python -B tools/test_instance.py
 
+        - name: Check pinned offline Fabric solver contract
+          run: python -B tools/test_solver.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
