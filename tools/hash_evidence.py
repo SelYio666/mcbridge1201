@@ -571,6 +571,8 @@ FILES = [
     "tools/desk_web/index.html",
     "tools/migration/desktop.py",
     "tools/test_desk.py",
+    "tools/migration/releases.py",
+    "tools/test_releases.py",
     "runs/p114-launcher-e2e/README.md",
     "runs/p114-launcher-e2e/launch.log",
     "runs/p115-neoforge-attempt/README.md",

@@ -38,6 +38,9 @@ jobs:
       - name: Check local UI workflows, output isolation and report lifetime
         run: python -B tools/test_desk.py
 
+        - name: Check opt-in Modrinth lookups with offline fixtures
+          run: python -B tools/test_releases.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -1,6 +1,9 @@
 :root{--ink:#133839;--muted:#536b69;--line:#d6e2df;--teal:#006955;--paper:#f3f7f5;color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.lookup .eyebrow{margin-bottom:6px}
+.lookup button,#cancelQuery{margin-top:16px}
+.lookup .numbers{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif;overflow-wrap:anywhere}
 .wrap{max-width:1140px;margin:auto;padding:0 34px}
 header{background:white;border-bottom:1px solid var(--line)}

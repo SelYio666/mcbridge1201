@@ -1,4 +1,4 @@
-"""MCBridge local desktop preview. No launcher, network download or game execution."""
+"""Local checkup with optional Modrinth metadata lookup. Never runs or downloads mods."""
 import argparse
 import json
 import os
@@ -13,7 +13,7 @@ import webbrowser
 
 sys.dont_write_bytecode = True
 
-from migration import desktop, difference
+from migration import desktop, difference, releases
 from migration.files import Refused
 
 WEB = Path(__file__).resolve().parent / "desk_web"
@@ -31,19 +31,34 @@ class Desk:
         self.last_seen = time.monotonic()
         self.plan = None
         self.documents = {}
+        self.cancel_lookup = None
         self.state = {"phase": "idle"}
 
     def progress(self, message):
         with self.lock:
-            self.state = {"phase": "busy", "message": message}
+            self.state = {"phase": "busy", "message": message, "lookup": self.cancel_lookup is not None}
 
     def handle(self, action, data):
         with self.lock:
             self.last_seen = time.monotonic()
             if action == "state":
                 return self.state
+            if action == "cancel" and self.cancel_lookup is not None:
+                self.cancel_lookup.set()
+                return {}
             if self.stop.is_set() or self.picking or self.state["phase"] == "busy":
                 raise Refused("任务正在运行，请等待完成")
+            if action == "lookup":
+                last = self.state
+                report = last.get("links", {}).get("mods.json")
+                if (last["phase"] != "done" or not report or data.get("report") != report
+                        or data.get("consent") is not True or not last["result"]["mods"]["projects"]
+                        or last["result"].get("online", {}).get("incomplete") == 0):
+                    raise Refused("请在本次模组报告中确认查询范围")
+                self.cancel_lookup = threading.Event()
+                self.progress("准备查询 Modrinth")
+                threading.Thread(target=self.lookup, args=(last,), daemon=False).start()
+                return {"phase": "busy"}
             if action == "exit":
                 self.stop.set()
                 return {}
@@ -73,6 +88,31 @@ class Desk:
                 self.picking = False
                 self.last_seen = time.monotonic()
 
+    def lookup(self, last):
+        # Keep original documents and restore the results screen even on network errors.
+        links = dict(last["links"])
+        result = dict(last["result"])
+        additions = {}
+        try:
+            rows = releases.gaps(json.loads(self.documents[links["mods.json"]]))
+            prior = json.loads(self.documents[links["releases.json"]]) if "releases.json" in links else None
+            report = releases.query(rows, self.progress, self.cancel_lookup, prior)
+            documents = {"releases.json": desktop.as_json(report), "releases.html": releases.render(report)}
+            for name, value in documents.items():
+                links[name] = "/report/" + secrets.token_urlsafe(20) + "/" + name
+                additions[links[name]] = value
+            result["online"] = {key: report[key] for key in ("updated", "totals", "incomplete", "stop")}
+            result.pop("lookupError", None)
+        except Exception:
+            links, additions = last["links"], {}
+            result["lookupError"] = "查询中断，本地报告仍可查看。请稍后重试。"
+        with self.lock:
+            self.documents = {key: val for key, val in self.documents.items() if key in links.values()}
+            self.documents.update(additions)
+            self.cancel_lookup = None
+            self.last_seen = time.monotonic()
+            self.state = {"phase": "done", "result": result, "links": links}
+
     def work(self, action, data, plan):
         try:
             if action == "prepare":
@@ -83,6 +123,9 @@ class Desk:
                     self.state = {"phase": "review", "plan": prepared}
             else:
                 result, documents = desktop.run(plan, data, self.progress)
+                if "mods.json" in documents:
+                    rows = releases.gaps(json.loads(documents["mods.json"]))
+                    result["mods"]["projects"] = len({r["project"] for r in rows if r["project"]})
                 names = {name: "/report/" + secrets.token_urlsafe(20) + "/" + name for name in documents}
                 with self.lock:
                     self.documents = {names[key]: value for key, value in documents.items()}

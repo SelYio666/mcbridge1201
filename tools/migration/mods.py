@@ -11,7 +11,8 @@ from .files import Refused, directory, reader
 from .regions import children
 
 ID = re.compile(r"[a-z][a-z0-9_-]{1,63}")
-CDN = re.compile(r"https://cdn\.modrinth\.com/data/([A-Za-z0-9]+)/versions/[A-Za-z0-9]+/[^/?#]+")
+CDN = re.compile(r"https://cdn\.modrinth\.com/data/([A-Za-z0-9]+)/versions/"
+                 r"[A-Za-z0-9](?:[A-Za-z0-9._+-]|%2[Bb])*/[^/?#]+")
 VERSION = re.compile(r"([0-9]{1,6})\.([0-9]{1,6})(?:\.([0-9]{1,6}))?")
 LIMIT = 2 << 20
 ERRORS = (OSError, ValueError, EOFError, RuntimeError, RecursionError, zipfile.BadZipFile, zlib.error)

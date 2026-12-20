@@ -176,6 +176,40 @@ function links(files, name) {
   }
   return bar;
 }
+function lookupBox(result, files) {
+  const section = node("section",undefined,"sheet lookup");
+  section.id = "lookup";
+  const n = result.mods.projects, report = result.online;
+  section.append(node("div","MODRINTH　/　FABRIC 1.21.1","eyebrow"),
+    node("h2",report ? "缺口查询结果" : "查找同项目发行文件"));
+  if (!n) {
+    section.append(node("p","没有可核对的项目编号。请重新选择目录，展开「匹配整合包清单」并提供对应的旧版 .mrpack。没有来源证据的文件不会联网查询。"));
+    return section;
+  }
+  if (result.lookupError) section.append(node("p",result.lookupError,"notice"));
+  if (report) {
+    const t = report.totals;
+    section.append(numbers([["正式版 · 不同文件",t.release||0],["正式版 · 文件相同",t.same||0],
+      ["仅测试版",t.preview||0,true],["未查到匹配",t.empty||0],["来源未确认",t.unverified||0],
+      ["查询未完成",report.incomplete,true]]));
+    const stops = {cancelled:"已停止查询",rate_limit:"Modrinth 暂时限制了请求频率",
+      timeout:"本轮查询超时",unavailable:"服务连续未能返回有效结果"};
+    if (report.incomplete) section.append(node("p",(stops[report.stop]||"部分项目查询失败")+"。已保留其余结果，请稍后重试。","notice"));
+    section.append(node("p","按旧文件计数。打开报告可查看版本和发布页。整合包可能主动移除了这些模组，尚未验证依赖与运行兼容性。"),
+      links(files,"releases"));
+  }
+  if (!report || report.incomplete) {
+    const info = node("div",undefined,report ? "group" : "");
+    info.append(node("p",report ? "只重查上次未完成的项目。" :
+      "本地缺口中有 "+n+" 个项目可查。仅核对已匹配旧版清单的项目，不按文件名猜测。"),
+      node("p","点击后向 Modrinth 发送项目编号及目标版本条件。不会上传文件名、文件哈希或存档，也不会下载模组。"));
+    const button = node("button",report ? "联网重试未完成项" : "联网查询 "+n+" 个项目","primary");
+    button.onclick = () => submit("lookup",{report:files["mods.json"], consent:true});
+    info.append(button);
+    section.append(info);
+  }
+  return section;
+}
 function done(result, files) {
   mode = result.mode;
   const area = $("results"), actions = node("div",undefined,"heading");
@@ -221,11 +255,13 @@ function done(result, files) {
     box.append(node("h2","模组文件清单"),node("p","旧版 "+m.files[0]+" 个文件 · 目标 "+m.files[1]+" 个文件"),
       numbers([["本地缺口",t.gap,true],["待复核",t.candidate,true],["无法判断",t.unknown,true],["原生匹配",t.native]]));
     if (m.notes.length) box.append(node("p",m.notes.join("。")+"。","notice"));
-    box.append(node("p","清单包含文件名。缺口仅针对本机目标目录，未查询其他版本或验证运行。"),links(files,"mods"));
+    box.append(node("p","本地报告含文件名，缺口仅针对目标目录。联网查询不会改写本地结论。"),links(files,"mods"));
     area.append(box);
+    if (t.gap) area.append(lookupBox(result, files));
   }
   if (Object.keys(files).length) area.append(node("p","报告只暂存在本机内存中。如需保留，请在下一次检查或退出前保存。"));
   show("results",2);
+  if (result.online || result.lookupError) $("lookup")?.scrollIntoView({block:"nearest"});
 }
 
 async function refresh(initial = false) {
@@ -239,8 +275,10 @@ async function refresh(initial = false) {
       if (busy) {
         if (phase !== "busy") {
           since = Date.now();
-          show("busy", phase==="review" ? 2 : 1);
+          show("busy", state.lookup || phase==="review" ? 2 : 1);
         }
+        $("cancelQuery").hidden = !state.lookup;
+        $("cancelQuery").disabled = !state.lookup;
         $("stage").textContent = state.message;
         $("seconds").textContent = "已用 "+Math.floor((Date.now()-since)/1000)+" 秒";
       } else if (state.phase === "review") review(state.plan);
@@ -266,6 +304,9 @@ async function submit(action, data) {
     await refresh();
   } catch(e) {controls(false);warn(e.message);}
 }
+$("cancelQuery").onclick = async () => {
+  try {await api("cancel");} catch {await refresh();}
+};
 $("setup").onsubmit = e => {
   e.preventDefault();
   const data = {mode,output:$("output").value};
