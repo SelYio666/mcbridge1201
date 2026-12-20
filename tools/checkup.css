@@ -1,0 +1,36 @@
+* { box-sizing: border-box }
+body { margin: 0; color: #1b3539; background: #f2f5f2; font: 16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif }
+main, header { width: min(940px, 94%); margin: auto; overflow-wrap: anywhere }
+header { display: flex; align-items: center; justify-content: space-between; padding: 25px 0 15px; color: #526568; font-size: 14px }
+strong { font-size: 21px; letter-spacing: .04em; color: #123c3e }
+strong::before { content: ""; display: inline-block; width: 17px; height: 17px; margin-right: 10px; background: #53b68f; box-shadow: inset -6px -6px #116356, inset 6px 6px #bddf95 }
+main { padding-bottom: 55px }
+h1 { padding: 26px; background: #123c3e; margin: 0; color: white; border-radius: 12px; font-size: clamp(23px,4vw,32px) }
+h1.stop { background: #66302a }
+h2 { font-size: 21px; margin: 27px 0 10px }
+article, details { background: white; padding: 15px 21px; margin: 7px 0; border: 1px solid #dbe3dd; border-left: 4px solid #729188; border-radius: 8px; break-inside: avoid }
+.line { display: block; white-space: pre-wrap; font-variant-numeric: tabular-nums }
+article .line:first-child { font-weight: 620 }
+article .line + .line { color: #415658; font-size: 15px; margin-top: 4px }
+article .line:nth-child(n+3):last-child { font-size: 14px; color: #516968 }
+h1 .line + .line { font-size: 15px; font-weight: normal; color: #f8f7ef; margin-top: 7px }
+.changed, .blocked, .blockedStatic, .wrongLoader { border-color: #ebd7cc; border-left-color: #ba4827 }
+.changed .line:first-child, .blocked .line:first-child, .blockedStatic, .wrongLoader { color: #99371c }
+.matched { border-left-color: #08755a }
+.matched .line:first-child { color: #08634f }
+.pending, .unknown, .conflict { border-left-color: #b47d12; color: #88510c }
+.info { background: #e3eee8; border: 0 }
+details { margin-top: 16px; border-left-width: 1px }
+summary { cursor: pointer; font-weight: 600 }
+pre { white-space: pre-wrap; font: 13px/1.6 Consolas,monospace }
+@media(max-width: 570px) {
+  article, h1, details { padding: 13px }
+  header, article .line + .line { font-size: 14px }
+  body { font-size: 15px }
+}
+@media print {
+  header { padding: 0 0 8px }
+  h1.stop,h1,h1 .line + .line { background: white; color: #183330 }
+  h2 { break-after: avoid }
+  details { display: none }
+}

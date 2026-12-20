@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/SelYio666/mcbridge1201/actions/workflows/ci.yml/badge.svg)](https://github.com/SelYio666/mcbridge1201/actions/workflows/ci.yml)
 
+> **[只读体检（源码预览）](docs/checkup.md)**　运行 `python -B tools/checkup.py --demo`，可复核静态误计、物品属性与电炉两批产量。无需安装游戏或下载模组。
+
 > 新手先读：**[使用说明与教程](docs/guide.md)**（启动器 10 分钟上手、PCL 共用、模组迁移教程、FAQ）。
 
 > 本次更新教程：**[v0.5.8 → v0.5.9 图文 + 视频](share/update-v059/README.md)**（HMCL 支持 / 下载更稳 / 目录修复）。
