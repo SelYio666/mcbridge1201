@@ -151,6 +151,8 @@ class Ledger:
                 info = {"dimension": dim, "pos": list(pos), "id": key}
                 try:
                     if "LootTable" in block:
+                        if self.audit is not None:
+                            self.audit.loot_table(dim, pos, block)
                         raise ValueError("unresolved_loot_table")
                     items = slots(block.get("Items"), range(CONTAINERS[key]), chunk["DataVersion"], self.audit)
                 except ValueError as exc:

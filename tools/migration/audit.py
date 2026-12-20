@@ -4,6 +4,7 @@ import struct
 
 from .attributes import attributes, risks
 from .nested import attach
+from .loot import reference
 from .world import scan_world, slots
 
 
@@ -72,6 +73,7 @@ class Audit:
         self.targets = defaultdict(list)
         self.states = {}
         self.extra = {}
+        self.loot = {}
         self.unknown = Counter()
         self.unknown_positions = {}
         self.keep_positions = keep_positions
@@ -111,6 +113,9 @@ class Audit:
             state = block_state(chunk, group[2])
             if state:
                 self.states[group] = state
+
+    def loot_table(self, dim, pos, block):
+        self.loot["container", dim, pos] = reference(block)
 
     def other(self, dim, pos, block, version):
         name = block["id"]

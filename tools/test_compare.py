@@ -12,7 +12,7 @@ from migration import files, nbt
 from migration.audit import block_state
 from migration.compare import compare
 from migration.difference import html
-from test_inventory import PERSON, TOOLS, chunk, player, region, root, stack, string
+from test_inventory import Long, PERSON, TOOLS, chunk, player, region, root, stack, string
 
 NAME = 'Secret</script><script>alert(42)</script>'
 ENCHANT = "minecraft:unbreaking"
@@ -250,6 +250,94 @@ class ComparisonTest(unittest.TestCase):
         row, = self.result()["quantityBalance"]["rows"]
         self.assertEqual((row["status"], row["before"], row["after"]), ("repacked", 17, 17))
         self.assertEqual({s["group"] for s in row["samples"]}, {"container", "Inventory"})
+
+    def loot_chunk(self, seed=Long(-812345678901), table="demo:chests/private", **fields):
+        data = chunk()
+        chest, = data["block_entities"]
+        del chest["Items"]
+        chest.update(LootTable=table, **fields)
+        if seed is not None:
+            chest["LootTableSeed"] = seed
+        return data
+
+    def check_loot(self, left, right, status, **kwargs):
+        make(self.left, 3465, left)
+        make(self.right, 3955, dict(right, DataVersion=3955))
+        report = self.result(**kwargs)
+        row, = report["rows"]
+        self.assertEqual(row["loot"]["status"], status)
+        self.assertEqual(report["lootTables"]["counts"], {status: 1})
+        self.assertEqual(report["lootTables"]["groups"], 1)
+        self.assertEqual(report["quantityBalance"]["excludedGroups"], 1)
+        self.assertEqual(report["quantityBalance"]["rows"], [])
+        self.assertEqual(report["totals"]["aligned"], 0)
+        self.assertEqual(report["coverage"]["container"]["checked"], 0)
+        self.assertIsNone(report["worldRetention"])
+        return report
+
+    def test_pending_loot_reference_never_means_retained_items(self):
+        r = self.check_loot(self.loot_chunk(), self.loot_chunk(), "same")
+        self.assertEqual(r["rows"][0]["observedStackCounts"], [None, None])
+        self.assertEqual(r["rows"][0]["status"], "unverified")
+        self.assertIn("战利品表", html(r))
+        self.assertNotIn("demo:chests/private", json.dumps(r)+html(r))
+        local = self.result(local=True)
+        self.assertIn("demo:chests/private", html(local))
+        self.assertNotIn("references", r["lootTables"])
+        self.assertEqual(local["lootTables"]["references"], [
+            {"container": "minecraft:chest", "table": "demo:chests/private", "source": 1, "target": 1}])
+        for report in (r, local):
+            self.assertNotIn("812345678901", json.dumps(report)+html(report))
+        self.assertEqual(html(json.loads(self.cli())), self.cli("--format", "html").strip())
+
+    def test_table_and_seed_changes_are_separate(self):
+        for dest, changes in [(self.loot_chunk(table="demo:other"), ["table"]),
+                              (self.loot_chunk(Long(0)), ["seed"]),
+                              (self.loot_chunk(None), ["seed"]),
+                              (self.loot_chunk(Long(1), "demo:other"), ["table", "seed"])]:
+            r = self.check_loot(self.loot_chunk(), dest, "changed")
+            self.assertEqual(r["rows"][0]["loot"]["changes"], changes)
+        self.check_loot(self.loot_chunk(None), self.loot_chunk(None), "unseeded")
+        self.check_loot(self.loot_chunk(Long(0)), self.loot_chunk(Long(0)), "same")
+
+    def test_unpaired_loot_records_keep_direction(self):
+        empty = dict(chunk(), block_entities=[])
+        self.check_loot(empty, self.loot_chunk(), "target_only")
+        self.check_loot(self.loot_chunk(), empty, "source_only")
+
+    def test_loot_and_item_records_are_not_paired_as_two_tables(self):
+        report = self.check_loot(chunk(), self.loot_chunk(), "items_to_table")
+        self.assertEqual(report["lootTables"]["stockedToTable"], 1)
+        self.assertIn("暂停升级", html(report))
+        r = self.check_loot(chunk(contents=[]), self.loot_chunk(), "items_to_table")
+        self.assertEqual(r["lootTables"]["stockedToTable"], 0)
+        self.check_loot(self.loot_chunk(), target(pick(True)), "table_to_items")
+
+    def test_bad_loot_data_or_mixed_items_never_match(self):
+        for obj in (self.loot_chunk(42), self.loot_chunk("42"), self.loot_chunk(table=""),
+                    self.loot_chunk(table="<script>"), self.loot_chunk(Items=[]),
+                    self.loot_chunk(Items=[stack()])):
+            self.check_loot(obj, self.loot_chunk(), "invalid")
+
+    def test_loot_does_not_override_placeholder_chunk_or_container_flags(self):
+        r = self.check_loot(self.loot_chunk(), self.loot_chunk(), "unverified",
+                            placeholders=["minecraft:chest"])
+        self.assertEqual(r["rows"][0]["status"], "placeholder")
+        self.check_loot(self.loot_chunk(), self.loot_chunk(id="minecraft:barrel"), "unverified")
+        dest = self.loot_chunk()
+        dest["sections"] = [{"Y": 4, "block_states": {"palette": [{"Name": "minecraft:air"}]}}]
+        self.check_loot(self.loot_chunk(), dest, "unverified")
+        make(self.right, 3955, self.loot_chunk())
+        self.assertEqual(self.result()["rows"][0]["loot"]["status"], "unverified")
+
+    def test_unreadable_nonloot_is_not_an_unpaired_table(self):
+        invalid = chunk(contents=[stack(), stack()])
+        self.check_loot(invalid, self.loot_chunk(), "unverified")
+        make(self.right, 3955, target())
+        r = self.result()
+        self.assertEqual(r["lootTables"]["groups"], 0)
+        self.assertEqual(r["quantityBalance"]["excludedGroups"], 1)
+        self.assertNotIn("loot", r["rows"][0])
 
     def test_type_and_amount_change(self):
         self.set_target(dict(pick(True), id="minecraft:stick", count=7))

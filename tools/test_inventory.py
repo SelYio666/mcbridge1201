@@ -24,7 +24,13 @@ def string(text):
     return struct.pack(">H", len(raw)) + raw
 
 
+class Long(int):
+    """Write explicit TAG_Long values in disposable NBT fixtures."""
+
+
 def payload(value):
+    if isinstance(value, Long):
+        return 4, struct.pack(">q", value)
     if isinstance(value, int):
         return 3, struct.pack(">i", value)
     if isinstance(value, str):

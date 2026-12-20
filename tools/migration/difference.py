@@ -3,6 +3,7 @@ from html import escape
 import json
 
 from .nested import MESSAGES
+from .loot import LABELS as LOOT_LABELS
 
 STATUS = {"placeholder": "占位", "changed": "有差异", "unverified": "未核实",
           "added": "目标新增", "aligned": "已查字段相符"}
@@ -29,7 +30,7 @@ GAPS = {
     "chunk_issues": ("损坏或未读区块", "核对对应区域文件，缺读处不计为零。"),
     "old_chunks": ("版本与世界不一致的区块", "在隔离副本加载指定位置、保存重启后复查。"),
     "player_issues": ("玩家异常记录", "分别复核内嵌玩家和离线文件，不合并冲突数据。"),
-    "container_issues": ("容器或方块实体异常", "查阅本地清点记录和原位置。"),
+    "container_issues": ("未读出物品列表的容器或方块实体", "含战利品表记录，请核对跳过原因。"),
     "unknown_mod_containers": ("未解码模组容器", "使用匹配的旧模组副本查验。"),
 }
 
@@ -164,6 +165,32 @@ def moves_html(moves):
             f'<ol>{"".join(lines)}</ol></section>')
 
 
+def loot_html(report):
+    info = report.get("lootTables")
+    if not info or not info["groups"]:
+        return ""
+    counts = info["counts"]
+    lines = "".join(f'<li>{label} · {counts[key]} 组</li>'
+                    for key, label in LOOT_LABELS.items() if counts.get(key))
+    skipped = report["quantityBalance"]["excludedGroups"]
+    refs = "".join(f'<li>{h(item["container"])} · {h(item["table"])}'
+                   f'　来源 {item["source"]} 处，目标 {item["target"]} 处</li>'
+                   for item in info.get("references", ()))
+    details = f'<b>本机引用明细</b><ul>{refs}</ul>' if refs else ""
+    return (f'<section><b>跳过的 {skipped} 组库存中，{info["groups"]} 组涉及战利品表</b>'
+            f'<ul>{lines}</ul>{details}<p>战利品表记录生成规则，不能据此确定箱内物品。'
+            '表名和种子字段一致也不保证实际产出相同。仅单侧观察到的记录不代表新增或丢失。</p></section>')
+
+
+def loot_side(side, fallback):
+    if side["kind"] == "invalid":
+        return "战利品字段异常或混有物品列表"
+    if side["kind"] != "table":
+        return fallback
+    name = " · " + side["table"] if "table" in side else ""
+    return "战利品表" + name + (" · 有种子字段" if side["seedPresent"] else " · 无种子字段")
+
+
 def row_html(row):
     status = row["status"]
     label = f"{row['ref']} · {GROUP[row['group']]}"
@@ -172,6 +199,13 @@ def row_html(row):
     changes = [LABELS.get(key, key) for key in row["changes"] + row["flags"]]
     if row["slot"] is None:
         left, right = [f"读到 {v} 堆" if v is not None else "未核实" for v in row["observedStackCounts"]]
+        if "loot" in row:
+            loot = row["loot"]
+            left, right = loot_side(loot["source"], left), loot_side(loot["target"], right)
+            changes = [LOOT_LABELS[loot["status"]]]
+            changes.extend({"table": "表名变化", "seed": "种子字段变化"}[k] for k in loot["changes"])
+            changes.extend(LABELS.get(k, k) for k in row["flags"]
+                           if k != "unreadable_or_conflict" or loot["status"] == "unverified")
     else:
         left, right = stack(row["before"]), stack(row["after"])
     local = ""
@@ -236,8 +270,14 @@ def html(report):
         warning += (f'<section class="risk"><b>暂停升级 · {report["legacyConflicts"]} 个外槽发现旧背包库存字段</b>'
                     f'{detail}<p>下方背包对照的两列均来自目标存档。只核对标识和数量，不验证附魔或可用性。'
                     '请在副本中验证能否取出。不要直接合并或覆盖。</p></section>')
+    stocked = report.get("lootTables", {}).get("stockedToTable", 0)
+    if stocked:
+        warning += (f'<section class="risk"><b>暂停升级 · {stocked} 处原有物品的容器仅见目标战利品表</b>'
+                    '<p>请保留原档，核对原物品去向。不要直接开箱写回。</p></section>')
     ordered = sorted(report["rows"], key=lambda row: ("target_air" not in row["flags"],
+                                                      not row.get("loot", {}).get("stockedToTable"),
                                                       not row.get("backpackRecords"),
+                                                      row.get("loot", {}).get("status") in ("same", "target_only"),
                                                       list(STATUS).index(row["status"])))
     rows = "".join(map(row_html, ordered)) or "<p>没有可列出的库存。请核对输入目录和缺读范围。</p>"
     marker_count = len(report["placeholderRules"]) if local else report["placeholderRules"]
@@ -252,6 +292,7 @@ def html(report):
 {warning}
 {moves_html(report.get("possibleMoves"))}
 {balance_html(report.get("quantityBalance"))}
+{loot_html(report)}
 {summary}
 <p>按原位置和槽位对照两份离线副本。{seed}，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
 <nav aria-label="按结果筛选">{''.join(buttons)}</nav>

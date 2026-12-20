@@ -1,6 +1,8 @@
 """Pair directly observable inventories by identity and location, never by item name alone."""
 from collections import Counter
 
+from . import loot
+
 from .attributes import risks
 from .audit import Audit
 from .files import Refused, directory, disjoint
@@ -242,6 +244,13 @@ def compare(source, target, *, placeholders=(), local=False):
             if slot is None:
                 row["observedStackCounts"] = [len(r[1]) if r and r[1] is not None else None
                                               for r in (first, last)]
+                evidence = loot.compare_refs(old.loot.get(key), new.loot.get(key), first, last, flags, local)
+                if evidence:
+                    row["loot"] = evidence
+                    if evidence["stockedToTable"]:
+                        row["action"] = "暂停升级。备份两端，在副本核对原物品去向，避免直接开箱写回。"
+                    elif evidence["status"] not in ("invalid", "unverified"):
+                        row["action"] = "保留原件，核对模组和数据包。仅在独立副本中开箱验证。"
             if local:
                 row["location"] = where
                 row["fromType"] = first[0] if first else None
@@ -257,6 +266,7 @@ def compare(source, target, *, placeholders=(), local=False):
             "totals": {name: counts[name] for name in ACTIONS}, "coverage": coverage,
             "possibleMoves": list(moves.candidates(local)),
             "quantityBalance": moves.balance(local, known_seeds),
+            "lootTables": loot.summary(rows),
             "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
             "legacyConflicts": len({(ref, store["path"][0]) for ref, store in records}),
             "conflictingSlots": sum(bool(r["changes"]) for _, store in records for r in store["rows"]),
