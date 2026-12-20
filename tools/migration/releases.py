@@ -88,6 +88,7 @@ def choose(project, status, versions):
             options.append(((KINDS[kind], published, v["id"]), {
                 "version": v["version_number"], "id": v["id"], "type": kind,
                 "published": v["date_published"], "file": f["filename"], "sha512": digest,
+                "size": f["size"], "download": f["url"],
                 "url": "https://modrinth.com/mod/" + project + "/version/" + v["id"]}))
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
             return {"status": "invalid"}

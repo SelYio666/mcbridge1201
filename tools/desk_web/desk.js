@@ -244,12 +244,54 @@ function draftFolder(title, hint, preset, kind="folder") {
   field.append(node("label",title),path);
   return {field,input};
 }
+function downloadBox(offers, report) {
+  const panel=node("details");
+  panel.append(node("summary","从 Modrinth 下载正式版候选 · "+offers.length+" 项可选"),
+    node("p","仅勾选你信任且需要的文件。整合包作者可能有意移除某些模组。每次最多 128 项，共 1 GiB。每次下载都使用新目录。"));
+  const all=option("chooseAll","全选",false).firstChild;
+  const toggle=all.querySelector("input"), list=node("div",undefined,"offers");
+  const choices=offers.map((item,i)=>{
+    const label=option("offer"+i,item.file+" · "+bytes(item.size),false).firstChild;
+    list.append(label);
+    return label.querySelector("input");
+  });
+  const folder=draftFolder("候选存放目录","选择独立目录，程序会在里面新建子目录");
+  const run=node("button",undefined,"primary");
+  const selected=()=>offers.filter((item,i)=>choices[i].checked);
+  const total=items=>items.reduce((n,item)=>n+item.size,0);
+  function update() {
+    const items=selected(), size=total(items);
+    toggle.checked=items.length===offers.length;
+    toggle.indeterminate=items.length>0 && !toggle.checked;
+    run.textContent="下载并分析 "+items.length+" 项 · "+bytes(size);
+    run.disabled=!items.length || items.length>128 || size>1073741824;
+    run.dataset.locked=run.disabled?"yes":"";
+  }
+  toggle.onchange=()=>{for (const c of choices) c.checked=toggle.checked;update();};
+  list.onchange=update;
+  run.onclick=()=>{
+    const items=selected(), output=folder.input.value.trim();
+    if (!output) return folder.input.focus();
+    if (confirm("从 cdn.modrinth.com 下载所选 "+items.length+" 个文件（"+bytes(total(items))+"）？\n服务会看到请求来源、项目和文件名。程序会核对长度和 SHA-512，再分析依赖。不会安装或运行模组。"))
+      submit("collect",{report,output,projects:items.map(x=>x.project),confirm:true});
+  };
+  update();
+  panel.append(all,list,folder.field,run);
+  return panel;
+}
 function instanceBox(result, files) {
   const box=node("section",undefined,"sheet lookup");
   box.id="instance";
   const audit=result.audit, draft=result.draft;
   box.append(node("div","FABRIC 1.21.1　/　JAVA 21","eyebrow"),node("h2","依赖检查与隔离实例"));
   if (result.draftError) box.append(node("p",result.draftError,"notice"));
+  if (result.collection) {
+    const {received,rows,path}=result.collection;
+    box.append(node("p","下载校验通过 "+received+" / "+rows.length+"。能否加入草稿请看依赖检查。下载记录见目录内 collection.json。"),
+      line("候选目录",path));
+    for (const row of rows) if (row.status!=="已校验")
+      box.append(node("p",row.file+" · "+row.status,"notice"));
+  }
   if (draft) {
     box.append(node("p","已校验 "+draft.count+" 个独立 JAR。请先查看依赖提示，草稿尚未启动验证。"),
       line("实例目录",draft.path),line("报告指纹",draft.digest));
@@ -257,9 +299,10 @@ function instanceBox(result, files) {
     box.append(node("p","按目标目录分析客户端依赖。生成时只复制目标顶层 JAR 和通过检查的候选，不复制配置、存档或账号。"));
     let incoming;
     if (result.online) {
+      if (result.online.offers?.length) box.append(downloadBox(result.online.offers,files["releases.json"]));
       const choice=draftFolder("本地候选文件夹（可选）","留空时只检查目标目录",audit?.incoming);
       incoming=choice.input;
-      box.append(choice.field,node("p","请将自选的正式版 JAR 单独放在此目录。只接收与本次查询摘要相符且通过检查的文件。"));
+      box.append(choice.field,node("p","也可以手动指定仅含所需正式版 JAR 的目录。只接收与本次查询摘要相符且通过检查的文件。"));
     } else if (result.mods.projects) box.append(node("p","如需加入自选候选文件，请先完成上方联网查询。"));
     const run=node("button",audit?"重新分析":"分析依赖与候选文件",audit?"":"primary");
     run.onclick=()=>submit("audit",{report:files["mods.json"],incoming:incoming?.value.trim()||""});

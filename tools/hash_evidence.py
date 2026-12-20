@@ -580,6 +580,7 @@ FILES = [
     "tools/migration/desktop.py",
     "tools/test_desk.py",
     "tools/migration/releases.py",
+    "tools/migration/collect.py",
     "tools/test_releases.py",
     "tools/migration/instance.py",
     "tools/test_instance.py",

@@ -1,4 +1,4 @@
-"""Local checkup with optional Modrinth metadata lookup. Never runs or downloads mods."""
+"""Local checkup with separate opt-ins for lookup and staging. Never runs mods."""
 import argparse
 import json
 import os
@@ -13,7 +13,7 @@ import webbrowser
 
 sys.dont_write_bytecode = True
 
-from migration import desktop, difference, files, instance, releases, solver
+from migration import collect, desktop, difference, files, instance, releases, solver
 from migration.files import Refused
 
 WEB = Path(__file__).resolve().parent / "desk_web"
@@ -50,15 +50,19 @@ class Desk:
                 return {}
             if self.stop.is_set() or self.picking or self.state["phase"] == "busy":
                 raise Refused("任务正在运行，请等待完成")
-            if action in ("audit", "assemble", "solve"):
+            if action in ("audit", "assemble", "solve", "collect"):
                 last = self.state
-                name = "mods.json" if action == "audit" else "audit.json"
+                name = {"collect": "releases.json", "audit": "mods.json"}.get(action, "audit.json")
                 path = last.get("links", {}).get(name)
                 if (not path or last["phase"] != "done" or not self.inputs
                         or (action == "solve" and ("draft" not in last["result"] or data.get("confirm") is not True))
-                        or data.get("report") != path or (action == "assemble" and
+                        or data.get("report") != path or (action in ("collect", "assemble") and
                             (data.get("confirm") is not True or "draft" in last["result"]))):
                     raise Refused("请重新确认当前报告和生成范围")
+                if action == "collect":
+                    chosen = collect.select(json.loads(self.documents[path]), data.get("projects"))
+                    data = dict(output=data.get("output"), chosen=chosen)
+                    self.cancel_lookup = threading.Event()
                 self.progress("准备分析依赖" if action == "audit" else "检查隔离位置")
                 threading.Thread(target=self.draft, args=(action, data, last), daemon=False).start()
                 return {"phase": "busy"}
@@ -127,9 +131,16 @@ class Desk:
                     docs[links[name]] = content
                 result["resolution"] = {**{k: report[k] for k in ("status", "unused", "aliases", "checks")},
                                         "selected": len(report["selected"])}
-            elif action == "audit":
+            elif action in ("audit", "collect"):
+                result.pop("collection", None)
                 incoming = desktop.folder(data["incoming"]) if data.get("incoming") else None
                 online = json.loads(docs[links["releases.json"]]) if "releases.json" in links else None
+                if action == "collect":
+                    job = desktop.workspace(data.get("output"), roots, "Candidates")
+                    result["collection"] = collect.run(job, data["chosen"], self.progress, self.cancel_lookup)
+                    incoming = job
+                    with self.lock:
+                        self.cancel_lookup = None
                 if incoming:
                     if not online:
                         raise Refused("请先完成缺口查询，再选择本地候选文件夹")
@@ -137,6 +148,11 @@ class Desk:
                         files.disjoint(root, incoming)
                 report = instance.analyze(target, json.loads(docs[links["mods.json"]]),
                                           incoming, online, self.progress)
+                if action == "collect":
+                    expected = {r["file"]: r["sha512"] for r in result["collection"]["rows"]
+                                if r["status"] == "已校验"}
+                    if {r["file"]: r["sha512"] for r in report["checked"]} != expected:
+                        raise Refused("下载后候选目录已变化，请重新检查")
                 for ext, content in (("html", instance.render(report)), ("json", desktop.as_json(report))):
                     name = "audit." + ext
                     docs.pop(links.get(name), None)
@@ -161,11 +177,11 @@ class Desk:
             result.pop("draftError", None)
         except Exception as exc:
             links, docs = dict(last["links"]), dict(self.documents)
-            if action in ("solve", "audit"):
+            if action in ("solve", "audit", "collect"):
                 result.pop("resolution", None)
                 for ext in ("html", "json"):
                     docs.pop(links.pop("resolution."+ext, None), None)
-            if action == "audit":
+            if action in ("audit", "collect"):
                 for key in ("audit.json", "audit.html"):
                     docs.pop(links.pop(key, None), None)
                 result.pop("audit", None)
@@ -175,6 +191,7 @@ class Desk:
             if job:
                 result["draftError"] += f" 未完成目录 {job}。请勿启动中间文件。"
         with self.lock:
+            self.cancel_lookup = None
             self.documents = docs
             self.last_seen = time.monotonic()
             self.state = {"phase": "done", "result": result, "links": links}
@@ -193,7 +210,9 @@ class Desk:
                 links[name] = "/report/" + secrets.token_urlsafe(20) + "/" + name
                 additions[links[name]] = value
             result["online"] = {key: report[key] for key in ("updated", "totals", "incomplete", "stop")}
-            for key in ("audit", "draft", "draftError", "resolution"):
+            result["online"]["offers"] = [dict(project=p, file=v["file"], size=v["size"])
+                                           for p, v in collect.offers(report).items()]
+            for key in ("audit", "draft", "draftError", "resolution", "collection"):
                 result.pop(key, None)
             for key in ("audit.json", "audit.html", "resolution.json", "resolution.html"):
                 links.pop(key, None)
