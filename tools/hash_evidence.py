@@ -573,6 +573,8 @@ FILES = [
     "tools/test_desk.py",
     "tools/migration/releases.py",
     "tools/test_releases.py",
+    "tools/migration/instance.py",
+    "tools/test_instance.py",
     "runs/p114-launcher-e2e/README.md",
     "runs/p114-launcher-e2e/launch.log",
     "runs/p115-neoforge-attempt/README.md",

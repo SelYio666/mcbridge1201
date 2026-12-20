@@ -41,6 +41,9 @@ jobs:
         - name: Check opt-in Modrinth lookups with offline fixtures
           run: python -B tools/test_releases.py
 
+        - name: Check isolated Fabric instance drafts
+          run: python -B tools/test_instance.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -2,6 +2,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 .lookup .eyebrow{margin-bottom:6px}
+#instance .notice{overflow-wrap:anywhere}
 .lookup button,#cancelQuery{margin-top:16px}
 .lookup .numbers{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif;overflow-wrap:anywhere}

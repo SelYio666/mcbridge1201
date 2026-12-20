@@ -210,6 +210,76 @@ function lookupBox(result, files) {
   }
   return section;
 }
+function draftFolder(title, hint, preset) {
+  const field=node("div",undefined,"field"), path=node("div",undefined,"path");
+  const input=node("input"), button=node("button","浏览…");
+  input.placeholder=hint;
+  input.value=preset || "";
+  input.setAttribute("aria-label",title);
+  button.setAttribute("aria-label","浏览"+title);
+  button.onclick=async()=>{
+    picking=true;controls(true);
+    try {
+      const picked=await api("pick",{kind:"folder"});
+      if (picked.path) {input.value=picked.path;input.dispatchEvent(new Event("input"));}
+    } catch(e) {warn(e.message);}
+    finally {picking=false;controls(false);}
+  };
+  path.append(input,button);
+  field.append(node("label",title),path);
+  return {field,input};
+}
+function instanceBox(result, files) {
+  const box=node("section",undefined,"sheet lookup");
+  box.id="instance";
+  const audit=result.audit, draft=result.draft;
+  box.append(node("div","FABRIC 1.21.1　/　JAVA 21","eyebrow"),node("h2","依赖检查与隔离实例"));
+  if (result.draftError) box.append(node("p",result.draftError,"notice"));
+  if (draft) {
+    box.append(node("p","已校验 "+draft.count+" 个独立 JAR。请先查看依赖提示，草稿尚未启动验证。"),
+      line("实例目录",draft.path),line("报告指纹",draft.digest));
+  } else {
+    box.append(node("p","按目标目录分析客户端依赖。生成时只复制目标顶层 JAR 和通过检查的候选，不复制配置、存档或账号。"));
+    let incoming;
+    if (result.online) {
+      const choice=draftFolder("本地候选文件夹（可选）","留空时只检查目标目录",audit?.incoming);
+      incoming=choice.input;
+      box.append(choice.field,node("p","请将自选的正式版 JAR 单独放在此目录。只接收与本次查询摘要相符且通过检查的文件。"));
+    } else if (result.mods.projects) box.append(node("p","如需加入自选候选文件，请先完成上方联网查询。"));
+    const run=node("button",audit?"重新分析":"分析依赖与候选文件",audit?"":"primary");
+    run.onclick=()=>submit("audit",{report:files["mods.json"],incoming:incoming?.value.trim()||""});
+    box.append(run);
+    if (incoming && audit) incoming.oninput=()=>{
+      const changed=incoming.value.trim()!==audit.incoming;
+      if ($("buildDraft")) {
+        $("buildDraft").disabled=changed;
+        $("buildDraft").dataset.locked=changed?"yes":"";
+      }
+    };
+  }
+  if (!audit) return box;
+  const t=audit.totals;
+  box.append(numbers([["目标文件",t.target],["内嵌组件",t.nested],["未找到依赖",t.missing,true],
+    ["声明冲突",t.conflicts,true],["依赖待核对",t.review,true],["候选可加入",t.accepted+" / "+t.candidates]]));
+  for (const i of audit.alerts) box.append(node("p",i.mod+" · "+(i.kind==="breaks"?"声明冲突":"需要")+" "+i.name+" "+JSON.stringify(i.rule)+"，发现 "+(i.actual.join("、")||"无匹配项"),"notice"));
+  if (t.notices) box.append(node("p","另有 "+t.notices+" 条文件或清单提示，详情见报告。"));
+  box.append(links(files,"audit"));
+  if (draft) return box;
+  if (!audit.canBuild) {
+    box.append(node("p","暂不能生成。请提供对应的目标 .mrpack，确认目标文件完整且可以读取。","notice"));
+    return box;
+  }
+  const output=draftFolder("独立存放目录","选择现有文件夹，程序会在里面新建子目录");
+  const build=node("button","生成隔离实例草稿","primary");
+  build.id="buildDraft";
+  build.onclick=()=>{
+    if (!output.input.value.trim()) {output.input.focus();return;}
+    if (confirm("在所选位置新建独立目录并复制 "+(t.target+t.accepted)+" 个 JAR？\n未解决的依赖仍会保留。不会启动游戏。"))
+      submit("assemble",{report:files["audit.json"],output:output.input.value.trim(),confirm:true});
+  };
+  box.append(node("p","Fabric Loader "+audit.loader+"　·　计划复制 "+(t.target+t.accepted)+" 个文件，约 "+bytes(audit.bytes)+"。未验证运行，原有冲突不会自动修复。","group"),output.field,build);
+  return box;
+}
 function done(result, files) {
   mode = result.mode;
   const area = $("results"), actions = node("div",undefined,"heading");
@@ -258,10 +328,12 @@ function done(result, files) {
     box.append(node("p","本地报告含文件名，缺口仅针对目标目录。联网查询不会改写本地结论。"),links(files,"mods"));
     area.append(box);
     if (t.gap) area.append(lookupBox(result, files));
+    area.append(instanceBox(result, files));
   }
   if (Object.keys(files).length) area.append(node("p","报告只暂存在本机内存中。如需保留，请在下一次检查或退出前保存。"));
   show("results",2);
-  if (result.online || result.lookupError) $("lookup")?.scrollIntoView({block:"nearest"});
+  if (result.audit || result.draftError) $("instance")?.scrollIntoView({block:"nearest"});
+  else if (result.online || result.lookupError) $("lookup")?.scrollIntoView({block:"nearest"});
 }
 
 async function refresh(initial = false) {
@@ -275,7 +347,7 @@ async function refresh(initial = false) {
       if (busy) {
         if (phase !== "busy") {
           since = Date.now();
-          show("busy", state.lookup || phase==="review" ? 2 : 1);
+          show("busy", state.lookup || phase==="review" || phase==="results" ? 2 : 1);
         }
         $("cancelQuery").hidden = !state.lookup;
         $("cancelQuery").disabled = !state.lookup;

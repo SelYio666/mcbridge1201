@@ -13,7 +13,7 @@ import webbrowser
 
 sys.dont_write_bytecode = True
 
-from migration import desktop, difference, releases
+from migration import desktop, difference, files, instance, releases
 from migration.files import Refused
 
 WEB = Path(__file__).resolve().parent / "desk_web"
@@ -30,6 +30,8 @@ class Desk:
         self.picking = False
         self.last_seen = time.monotonic()
         self.plan = None
+        self.inputs = None
+        self.incoming = None
         self.documents = {}
         self.cancel_lookup = None
         self.state = {"phase": "idle"}
@@ -48,6 +50,17 @@ class Desk:
                 return {}
             if self.stop.is_set() or self.picking or self.state["phase"] == "busy":
                 raise Refused("任务正在运行，请等待完成")
+            if action in ("audit", "assemble"):
+                last = self.state
+                name = "mods.json" if action == "audit" else "audit.json"
+                path = last.get("links", {}).get(name)
+                if (not path or last["phase"] != "done" or not self.inputs
+                        or data.get("report") != path or (action == "assemble" and
+                            (data.get("confirm") is not True or "draft" in last["result"]))):
+                    raise Refused("请重新确认当前报告和生成范围")
+                self.progress("准备分析依赖" if action == "audit" else "检查隔离位置")
+                threading.Thread(target=self.draft, args=(action, data, last), daemon=False).start()
+                return {"phase": "busy"}
             if action == "lookup":
                 last = self.state
                 report = last.get("links", {}).get("mods.json")
@@ -72,6 +85,7 @@ class Desk:
                         raise Refused("目录信息已失效，请重新检查")
                     desktop.validate(self.plan, data)
                 plan, self.plan = self.plan, None
+                self.inputs = self.incoming = None
                 self.documents = {}
                 self.progress("正在准备")
                 threading.Thread(target=self.work, args=(action, data, plan), daemon=False).start()
@@ -88,6 +102,62 @@ class Desk:
                 self.picking = False
                 self.last_seen = time.monotonic()
 
+    def draft(self, action, data, last):
+        links = dict(last["links"])
+        result = dict(last["result"])
+        docs = dict(self.documents)
+        job = None
+        try:
+            plan = self.inputs
+            roots = [Path(plan[side]["path"]) for side in ("source", "target")]
+            if "workspace" in plan:
+                roots.append(Path(plan["workspace"]))
+            target = files.directory(roots[1] / plan["target"]["mods"])
+            if action == "audit":
+                incoming = desktop.folder(data["incoming"]) if data.get("incoming") else None
+                online = json.loads(docs[links["releases.json"]]) if "releases.json" in links else None
+                if incoming:
+                    if not online:
+                        raise Refused("请先完成缺口查询，再选择本地候选文件夹")
+                    for root in roots:
+                        files.disjoint(root, incoming)
+                report = instance.analyze(target, json.loads(docs[links["mods.json"]]),
+                                          incoming, online, self.progress)
+                for ext, content in (("html", instance.render(report)), ("json", desktop.as_json(report))):
+                    name = "audit." + ext
+                    docs.pop(links.get(name), None)
+                    links[name] = "/report/" + secrets.token_urlsafe(20) + "/" + name
+                    docs[links[name]] = content
+                brief = {k: report[k] for k in ("totals", "bytes", "canBuild", "loader")}
+                brief["incoming"] = str(incoming) if incoming else ""
+                brief["alerts"] = [i for i in report["issues"] if i["status"] in
+                                   ("missing", "breaks", "conflict")][:4]
+                result["audit"] = brief
+                result.pop("draft", None)
+                self.incoming = incoming
+            else:
+                report = json.loads(docs[links["audit.json"]])
+                if self.incoming:
+                    roots.append(self.incoming)
+                job = desktop.workspace(data.get("output"), roots, "Fabric-1211")
+                result["draft"] = instance.assemble(report, target, self.incoming, job, roots, self.progress)
+            result.pop("draftError", None)
+        except Exception as exc:
+            links, docs = dict(last["links"]), dict(self.documents)
+            if action == "audit":
+                for key in ("audit.json", "audit.html"):
+                    docs.pop(links.pop(key, None), None)
+                result.pop("audit", None)
+                result.pop("draft", None)
+                self.incoming = None
+            result["draftError"] = desktop.explain(exc)
+            if job:
+                result["draftError"] += f" 未完成目录 {job}。请勿启动中间文件。"
+        with self.lock:
+            self.documents = docs
+            self.last_seen = time.monotonic()
+            self.state = {"phase": "done", "result": result, "links": links}
+
     def lookup(self, last):
         # Keep original documents and restore the results screen even on network errors.
         links = dict(last["links"])
@@ -102,6 +172,11 @@ class Desk:
                 links[name] = "/report/" + secrets.token_urlsafe(20) + "/" + name
                 additions[links[name]] = value
             result["online"] = {key: report[key] for key in ("updated", "totals", "incomplete", "stop")}
+            for key in ("audit", "draft", "draftError"):
+                result.pop(key, None)
+            for key in ("audit.json", "audit.html"):
+                links.pop(key, None)
+            self.incoming = None
             result.pop("lookupError", None)
         except Exception:
             links, additions = last["links"], {}
@@ -129,6 +204,7 @@ class Desk:
                 names = {name: "/report/" + secrets.token_urlsafe(20) + "/" + name for name in documents}
                 with self.lock:
                     self.documents = {names[key]: value for key, value in documents.items()}
+                    self.inputs = plan if "mods.json" in documents else None
                     self.state = {"phase": "done", "result": result, "links": names}
         except Exception as exc:
             with self.lock:
