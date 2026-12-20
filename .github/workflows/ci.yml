@@ -23,6 +23,9 @@ jobs:
       - name: Every run README/result is hashed
         run: python tools/check_manifest_coverage.py
 
+      - name: Replay read-only checkup and compare the CLI with the offline report
+        run: python -B tools/test_checkup.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

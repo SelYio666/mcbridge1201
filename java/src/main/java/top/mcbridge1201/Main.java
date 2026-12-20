@@ -512,14 +512,18 @@ public final class Main {
             jars = s.filter(p -> p.toString().endsWith(".jar") && Files.isRegularFile(p)).sorted().toList();
         }
         JsonArray artifacts = new JsonArray();
-        int blocked = 0, clean = 0, needsDep = 0;
+        int blocked = 0, clean = 0, needsDep = 0, wrongLoader = 0, needsIndex = 0, unknown = 0;
         for (Path jar : jars) {
             ArtifactScanner.Artifact a = ArtifactScanner.scan(jar);
             Analyzer.Result r = analyzer.analyze(a);
-            switch (r.verdict) {
+            // Analyzer already resolves overlapping causes. Never treat a new verdict as clean.
+            switch (r.verdict == null ? "" : r.verdict) {
                 case "blocked_static" -> blocked++;
                 case "needs_dependency" -> needsDep++;
-                default -> clean++;
+                case "wrong_loader" -> wrongLoader++;
+                case "needs_namespace_index" -> needsIndex++;
+                case "clean_static" -> clean++;
+                default -> unknown++;
             }
             artifacts.add(toJson(a, r));
             System.out.printf("%-42s %-14s missingClass=%-4d missingMember=%-4d mismatch=%-3d apiMissing=%-3d external=%-3d%n",
@@ -531,6 +535,9 @@ public final class Main {
         summary.addProperty("artifacts", artifacts.size());
         summary.addProperty("blockedStatic", blocked);
         summary.addProperty("needsDependency", needsDep);
+        summary.addProperty("wrongLoader", wrongLoader);
+        summary.addProperty("needsNamespaceIndex", needsIndex);
+        summary.addProperty("unknown", unknown);
         summary.addProperty("cleanStatic", clean);
         plan.add("summary", summary);
 

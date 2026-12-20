@@ -1,0 +1,462 @@
+{
+  "schema": "mcbridge.readings/1",
+  "provenance": {
+    "fresh.json": "8cd5cd19a898479da5c83191bc1bbb5df0ab408be596dd02a295cc2b6677bbc0",
+    "corrected.json": "ebe66490b3c689ca35fe8a00f2e059c86119501965c62f0db515808eaa6108bc"
+  },
+  "cases": [
+    {
+      "id": "vanilla",
+      "title": "原版箱子对照",
+      "sourceRegion": "9f39ea0360e33fdece40c1d2fb95b66c4683c891e4d5f7e82e50b5cbe1c02223",
+      "targetRegion": "6ae46968f64bf5c5b0e394f54e053bc7f28fe8145ecbf19e9d3b599337845506",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "slots",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "before": {
+        "block": "minecraft:chest",
+        "slots": [
+          [
+            "minecraft:diamond",
+            5,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "TrialPick",
+            12,
+            {
+              "minecraft:unbreaking": 2
+            }
+          ]
+        ]
+      },
+      "after": {
+        "block": "minecraft:chest",
+        "slots": [
+          [
+            "minecraft:diamond",
+            5,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "TrialPick",
+            12,
+            {
+              "minecraft:unbreaking": 2
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "iron1",
+      "title": "铁箱直接升级",
+      "sourceRegion": "dc4d22f23e00777170d5b3fe27fa6b5d25e39c5b17c4b5eba9837877eab3d77a",
+      "targetRegion": "36b598ffa3ae16e02a3cd63836cbaf5b56d2c57d147de8fff14366dfca0acef7",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "slots",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "before": {
+        "block": "ironchests:iron_chest",
+        "slots": [
+          [
+            "minecraft:diamond",
+            5,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "TrialPick",
+            12,
+            {
+              "minecraft:unbreaking": 2
+            }
+          ]
+        ]
+      },
+      "after": {
+        "block": "ironchests:iron_chest",
+        "slots": [
+          [
+            "minecraft:diamond",
+            1,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            null,
+            null,
+            {}
+          ]
+        ]
+      }
+    },
+    {
+      "id": "missing1",
+      "title": "缺少铁箱模组",
+      "sourceRegion": "dc4d22f23e00777170d5b3fe27fa6b5d25e39c5b17c4b5eba9837877eab3d77a",
+      "targetRegion": "4b2554de0e8b58ec14c4ed5260e95d4588a566c5e8adb765a8258544af97cac2",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "slots",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "before": {
+        "block": "ironchests:iron_chest",
+        "slots": [
+          [
+            "minecraft:diamond",
+            5,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "TrialPick",
+            12,
+            {
+              "minecraft:unbreaking": 2
+            }
+          ]
+        ]
+      },
+      "after": {
+        "block": "minecraft:air"
+      }
+    },
+    {
+      "id": "drawer-direct",
+      "title": "四格抽屉直接升级",
+      "sourceRegion": "7aa3cdfe3b9dc7037e457fffa8825a36657f999148f01e5b1d5942c1f2359433",
+      "targetRegion": "a8f51dde33dba51dd6682040f4a9ec236440f1af645ee7823c696f19503a73b5",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "slots",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "before": {
+        "block": "extended_drawers:quad_drawer",
+        "slots": [
+          [
+            "minecraft:emerald",
+            256,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "North",
+            813,
+            {
+              "minecraft:unbreaking": 3
+            }
+          ],
+          [
+            "minecraft:gold_ingot",
+            128,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "South",
+            415,
+            {
+              "minecraft:unbreaking": 2
+            }
+          ]
+        ]
+      },
+      "after": {
+        "block": "extended_drawers:quad_drawer",
+        "slots": [
+          [
+            "minecraft:emerald",
+            256,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:gold_ingot",
+            128,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            null,
+            null,
+            {}
+          ]
+        ]
+      }
+    },
+    {
+      "id": "drawer-fixed",
+      "title": "四格抽屉补回属性",
+      "sourceRegion": "7aa3cdfe3b9dc7037e457fffa8825a36657f999148f01e5b1d5942c1f2359433",
+      "targetRegion": "d6db8306740062d9defae636d35ec59820ed73d7bd132859504aeb654da45ae5",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "slots",
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "before": {
+        "block": "extended_drawers:quad_drawer",
+        "slots": [
+          [
+            "minecraft:emerald",
+            256,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "North",
+            813,
+            {
+              "minecraft:unbreaking": 3
+            }
+          ],
+          [
+            "minecraft:gold_ingot",
+            128,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "South",
+            415,
+            {
+              "minecraft:unbreaking": 2
+            }
+          ]
+        ]
+      },
+      "after": {
+        "block": "extended_drawers:quad_drawer",
+        "slots": [
+          [
+            "minecraft:emerald",
+            256,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "North",
+            813,
+            {
+              "minecraft:unbreaking": 3
+            }
+          ],
+          [
+            "minecraft:gold_ingot",
+            128,
+            null,
+            null,
+            {}
+          ],
+          [
+            "minecraft:diamond_pickaxe",
+            1,
+            "South",
+            415,
+            {
+              "minecraft:unbreaking": 2
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "machine-drained",
+      "title": "电炉先完工再升级",
+      "sourceRegion": "95202b7c53db8eb0b07d4fc2b952d4f8e0ebc6421d67e82cd649090172c2d2ea",
+      "targetRegion": "474836ab9a10b90ececf6bb3f8d53823bc6fb341b66c7cca3ec6bd030a0c58b1",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "glass",
+      "position": [
+        1,
+        98,
+        0
+      ],
+      "expected": 4,
+      "feed": 4,
+      "initial": 4,
+      "final": 8,
+      "buffer": []
+    },
+    {
+      "id": "machine-direct",
+      "title": "电炉加工中升级",
+      "sourceRegion": "a0f133a61b82966a16ceadda7745e7bdff55a07c11803b777d104eeb93b54b4e",
+      "targetRegion": "9dfa246b9f403e4aa24d4430b73c2c5ce03350676921218e7a8f1e28ee20b141",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "glass",
+      "position": [
+        1,
+        98,
+        0
+      ],
+      "expected": 4,
+      "feed": 4,
+      "initial": 2,
+      "final": 6,
+      "buffer": []
+    },
+    {
+      "id": "machine-inlock",
+      "title": "进料锁定",
+      "sourceRegion": "95202b7c53db8eb0b07d4fc2b952d4f8e0ebc6421d67e82cd649090172c2d2ea",
+      "targetRegion": "38029542fc264f1ad2c5098de55d57c98df17ef9cb662eda3debb77cb6c43730",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "glass",
+      "position": [
+        1,
+        98,
+        0
+      ],
+      "expected": 4,
+      "feed": 4,
+      "initial": 4,
+      "final": 4,
+      "buffer": [
+        [
+          "1,101,0",
+          "minecraft:sand",
+          4
+        ]
+      ]
+    },
+    {
+      "id": "machine-outlock",
+      "title": "出料锁定",
+      "sourceRegion": "95202b7c53db8eb0b07d4fc2b952d4f8e0ebc6421d67e82cd649090172c2d2ea",
+      "targetRegion": "d97190639ad0557a4ff9693c6369b05268322d4ca4752b13b3d69bf9ddaf8143",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "glass",
+      "position": [
+        1,
+        98,
+        0
+      ],
+      "expected": 4,
+      "feed": 4,
+      "initial": 4,
+      "final": 4,
+      "buffer": [
+        [
+          "1,100,0",
+          "minecraft:glass",
+          4
+        ]
+      ]
+    },
+    {
+      "id": "machine-starved",
+      "title": "供电中断",
+      "sourceRegion": "95202b7c53db8eb0b07d4fc2b952d4f8e0ebc6421d67e82cd649090172c2d2ea",
+      "targetRegion": "92d6671799a54d4aca5930538d3e30cb09da9b53e6d1cc2c3d25567532eaf33b",
+      "coverage": {
+        "full": 529,
+        "oldFull": 480
+      },
+      "kind": "glass",
+      "position": [
+        1,
+        98,
+        0
+      ],
+      "expected": 4,
+      "feed": 4,
+      "initial": 4,
+      "final": 4,
+      "buffer": [
+        [
+          "1,100,0",
+          "minecraft:sand",
+          4
+        ]
+      ]
+    }
+  ]
+}
