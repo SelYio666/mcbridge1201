@@ -1,0 +1,150 @@
+"""Optional observations collected during a normal read-only world scan."""
+from collections import Counter, defaultdict
+import struct
+
+from .attributes import attributes, risks
+from .world import scan_world, slots
+
+
+def block_state(chunk, pos):
+    """Look up one expected cell. A palette entry alone is not evidence of a placeholder."""
+    x, y, z = pos
+    sections = chunk.get("sections")
+    if not isinstance(sections, list):
+        return None
+    matching = [s for s in sections if isinstance(s, dict) and s.get("Y") == y // 16]
+    if len(matching) != 1:
+        return None
+    states = matching[0].get("block_states", {})
+    palette = states.get("palette") if isinstance(states, dict) else None
+    if not isinstance(palette, list) or not 1 <= len(palette) <= 4096:
+        return None
+    index = 0
+    if len(palette) > 1:
+        bits = max(4, (len(palette) - 1).bit_length())
+        per = 64 // bits
+        data = states.get("data")
+        if (not isinstance(data, tuple) or data[0] != 12
+                or len(data[1]) != 8 * ((4096 + per - 1) // per)):
+            return None
+        cell = (y % 16) * 256 + (z % 16) * 16 + x % 16
+        word, offset = divmod(cell, per)
+        value, = struct.unpack_from(">Q", data[1], word * 8)
+        index = (value >> (offset * bits)) & ((1 << bits) - 1)
+    if index >= len(palette) or not isinstance(palette[index], dict):
+        return None
+    name = palette[index].get("Name")
+    return name if isinstance(name, str) else None
+
+
+def drawer_items(block, version, audit):
+    """Extended Drawers four-compartment record. Amount is not a vanilla byte count."""
+    entries = block.get("items")
+    if not isinstance(entries, list) or len(entries) != 4:
+        raise ValueError("unknown_drawer_layout")
+    stacks = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or not isinstance(entry.get("item"), dict):
+            raise ValueError("unknown_drawer_record")
+        obj = entry["item"]
+        if not isinstance(obj.get("item"), str) or type(entry.get("amount")) is not int:
+            raise ValueError("invalid_drawer_amount")
+        if any(entry.get(k) for k in ("voiding", "duping", "locked", "hidden")):
+            raise ValueError("special_drawer")
+        if any(entry.get(k, {"item": "minecraft:air"}) != {"item": "minecraft:air"}
+               for k in ("capacityUpgrade", "limiter")):
+            raise ValueError("special_drawer")
+        if set(obj) & {"Slot", "Count", "count", "id"}:
+            raise ValueError("unknown_drawer_record")
+        if obj == {"item": "minecraft:air"} and entry["amount"] == 0:
+            continue
+        stack = {key: value for key, value in obj.items() if key != "item"}
+        stack.update(id=obj["item"], Slot=index)
+        stack["Count" if version == 3465 else "count"] = entry["amount"]
+        stacks.append(stack)
+    return slots(stacks, range(4), version, audit)
+
+
+class Audit:
+    def __init__(self, world, placeholders, expected=()):
+        self.placeholders = placeholders
+        self.targets = defaultdict(list)
+        self.states = {}
+        self.extra = {}
+        self.unknown = Counter()
+        self.unconverted = set()
+        self.older_players = set()
+        self.observed = set()
+        self.groups = {}
+        for key in expected:
+            if key[0] == "container":
+                _, dim, (x, y, z) = key
+                self.targets[dim, x // 16, z // 16].append(key)
+        self.report = scan_world(world, audit=self)
+        for row in self.report["containers"]:
+            key = ("container", row["dimension"], tuple(row["pos"]))
+            self.groups[key] = (row["id"], row["items"])
+        self.groups.update(self.extra)
+        for actor in self.report["players"]:
+            for part in ("Inventory", "EnderItems"):
+                key = (part, actor["actorSha256"])
+                self.groups[key] = (part, actor[part])
+
+    def level(self, version, settings):
+        self.version = version
+        self.seed = settings.get("seed")
+
+    def fields(self, obj, version):
+        return attributes(obj, version, self.placeholders)
+
+    def chunk(self, dim, chunk):
+        key = (dim, chunk["xPos"], chunk["zPos"])
+        self.observed.add(key)
+        if chunk["DataVersion"] != self.version:
+            self.unconverted.add(key)
+        for group in self.targets.get(key, ()):
+            state = block_state(chunk, group[2])
+            if state:
+                self.states[group] = state
+
+    def other(self, dim, pos, block, version):
+        name = block["id"]
+        key = ("container", dim, pos)
+        if name == "minecraft:ender_chest":
+            return
+        if name in self.placeholders or "possible_placeholder" in risks(name):
+            self.extra[key] = (name, None)
+            return
+        if name in ("extended_drawers:drawer", "more_chests:iron_chest", "reinfbarrel:copper_barrel"):
+            try:
+                if name == "extended_drawers:drawer":
+                    items = drawer_items(block, version, self)
+                else:
+                    if "LootTable" in block:
+                        raise ValueError("unresolved_loot")
+                    items = slots(block.get("Items"), range(128), version, self)
+            except ValueError:
+                items = None
+            self.extra[key] = (name, items)
+            return
+        self.unknown[name] += 1
+        if key in self.targets.get((dim, pos[0] // 16, pos[2] // 16), ()):
+            self.extra[key] = (name, None)
+
+    def gaps(self):
+        report = self.report
+        totals = Counter()
+        for name, count in self.unknown.items():
+            totals["storage_network" if "storage_network" in risks(name) else "other_block_entities"] += count
+        for dim in report["dimensions"]:
+            if dim["status"] == "not_observed":
+                totals["unobserved_dimensions"] += 1
+            for region in dim["regions"]:
+                if region["issues"]:
+                    totals["region_issues"] += 1
+                totals["chunk_issues"] += len(region["problems"])
+        totals["old_chunks"] = len(self.unconverted)
+        totals["player_issues"] = len(report["playerProblems"])
+        totals["container_issues"] = len(report["containerProblems"])
+        totals["unknown_mod_containers"] = sum(items is None for _, items in self.extra.values())
+        return {key: n for key, n in totals.items() if n}

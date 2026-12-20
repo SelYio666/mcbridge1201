@@ -32,6 +32,9 @@ jobs:
       - name: Check world coverage, player deduplication and offline Fabric file matching
         run: python -B tools/test_inventory.py
 
+      - name: Compare item fields, reject placeholders and verify redaction
+        run: python -B tools/test_compare.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

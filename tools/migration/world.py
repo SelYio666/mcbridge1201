@@ -20,7 +20,7 @@ PLAYER_SLOTS = {*range(36), *range(100, 104), -106}
 IDENTIFIER = re.compile(r"[a-z0-9_.-]+:[a-z0-9_./-]+")
 
 
-def slots(raw, allowed, version):
+def slots(raw, allowed, version, audit=None):
     if not isinstance(raw, list):
         raise ValueError("missing_or_invalid_item_list")
     seen = set()
@@ -40,11 +40,14 @@ def slots(raw, allowed, version):
         if type(count) is not int or count <= 0 or ("count" in obj and "Count" in obj):
             raise ValueError("missing_or_ambiguous_count")
         seen.add(slot)
-        result.append({"slot": slot, "id": item, "count": count, "recordSha256": digest(obj)})
+        record = {"slot": slot, "id": item, "count": count, "recordSha256": digest(obj)}
+        if audit is not None:
+            record.update(audit.fields(obj, version))
+        result.append(record)
     return sorted(result, key=lambda item: item["slot"])
 
 
-def player_data(world, data):
+def player_data(world, data, audit=None):
     groups = defaultdict(list)
     problems = []
 
@@ -58,12 +61,14 @@ def player_data(world, data):
             raise ValueError("player_identity_mismatch")
         identity = hashlib.sha256(actor[1]).hexdigest()
         version = record.get("DataVersion", data["DataVersion"])
+        if audit is not None and version != data["DataVersion"]:
+            audit.older_players.add(identity)
         row = {"from": source}
         for field, allowed in (("Inventory", PLAYER_SLOTS), ("EnderItems", range(27))):
             try:
                 if type(version) is not int or version not in (3465, 3955):
                     raise ValueError("unknown_player_version")
-                row[field] = slots(record.get(field), allowed, version)
+                row[field] = slots(record.get(field), allowed, version, audit)
             except ValueError as exc:
                 row[field] = None
                 problems.append({"from": source, "field": field, "reason": str(exc)})
@@ -102,13 +107,16 @@ def player_data(world, data):
 
 
 class Ledger:
-    def __init__(self):
+    def __init__(self, audit=None):
+        self.audit = audit
         self.containers = []
         self.unsupported = Counter()
         self.problems = []
         self.ender_blocks = 0
 
     def chunk(self, dim, chunk):
+        if self.audit is not None:
+            self.audit.chunk(dim, chunk)
         spot = {"dimension": dim, "chunk": [chunk["xPos"], chunk["zPos"]]}
         blocks = chunk.get("block_entities")
         if not isinstance(blocks, list):
@@ -133,6 +141,8 @@ class Ledger:
             if block is None:
                 continue
             key = block["id"]
+            if self.audit is not None and key not in CONTAINERS:
+                self.audit.other(dim, pos, block, chunk["DataVersion"])
             if key == "minecraft:ender_chest":
                 self.ender_blocks += 1
             elif key not in CONTAINERS:
@@ -142,7 +152,7 @@ class Ledger:
                 try:
                     if "LootTable" in block:
                         raise ValueError("unresolved_loot_table")
-                    items = slots(block.get("Items"), range(CONTAINERS[key]), chunk["DataVersion"])
+                    items = slots(block.get("Items"), range(CONTAINERS[key]), chunk["DataVersion"], self.audit)
                 except ValueError as exc:
                     self.problems.append({**info, "reason": str(exc)})
                     items = None
@@ -160,7 +170,7 @@ def observed(groups):
     return {"listsRead": lists, "items": dict(sorted(counts.items())) if lists else None}
 
 
-def scan_world(value):
+def scan_world(value, *, audit=None):
     world = directory(value)
     lock = world / "session.lock"
     with reader(lock) if os.path.lexists(lock) else nullcontext():
@@ -174,8 +184,10 @@ def scan_world(value):
         declared = settings.get("dimensions", {}) if isinstance(settings, dict) else None
         if not isinstance(declared, dict):
             raise Refused("无法识别维度声明")
-        actors, issues = player_data(world, data)
-        ledger = Ledger()
+        if audit is not None:
+            audit.level(version, settings)
+        actors, issues = player_data(world, data, audit)
+        ledger = Ledger(audit)
         dims = []
         for name, folder in dimensions(world, declared).items():
             dims.append(scan_dimension(name, folder, lambda chunk: ledger.chunk(name, chunk)))

@@ -1,0 +1,163 @@
+"""Standalone escaped, printable HTML. No requests, no embedded input files."""
+from html import escape
+import json
+
+STATUS = {"placeholder": "占位", "changed": "有差异", "unverified": "未核实",
+          "added": "目标新增", "aligned": "已查字段相符"}
+GROUP = {"container": "容器", "Inventory": "随身库存", "EnderItems": "末影库存",
+         "sourceStacks": "源侧物品堆"}
+LABELS = {
+    "name": "名称", "damage": "损耗", "enchants": "附魔", "stored": "书本附魔",
+    "custom": "自定义字段", "count": "数量", "id": "物品标识", "new_here": "此槽新增",
+    "not_here": "原槽未见", "chunk_not_read": "未读到对应区块", "old_chunk": "区块仍是其他版本",
+    "old_player": "角色数据仍是其他版本", "placeholder": "命中指定占位标识",
+    "possible_placeholder": "疑似占位，需实测", "unreadable_or_conflict": "记录冲突或无法识别",
+    "container_changed": "容器类型不同", "block_state_conflict": "方块状态与容器记录不一致",
+    "group_not_found": "目标未找到同一库存", "source_not_found": "来源未找到同一库存",
+    "storage_network": "存储网络未展开", "nested_storage": "内层库存未展开",
+    "malformed_fields": "属性格式不明", "mixed_format": "新旧字段混用",
+    "extra_enchantment_data": "附魔含未解析字段",
+}
+GAPS = {
+    "storage_network": ("存储网络记录", "在副本打开终端，核对网络总量与实际取出结果。"),
+    "other_block_entities": ("未解析的方块实体", "单独复核模组机器、存储和其他专有数据。"),
+    "unobserved_dimensions": ("未观测维度", "确认维度是否曾生成，核对其区域目录。"),
+    "region_issues": ("异常区域文件", "从备份复核文件与区块表，勿覆盖原件。"),
+    "chunk_issues": ("损坏或未读区块", "核对对应区域文件，缺读处不计为零。"),
+    "old_chunks": ("版本与世界不一致的区块", "在隔离副本加载指定位置、保存重启后复查。"),
+    "player_issues": ("玩家异常记录", "分别复核内嵌玩家和离线文件，不合并冲突数据。"),
+    "container_issues": ("容器或方块实体异常", "查阅本地清点记录和原位置。"),
+    "unknown_mod_containers": ("未解码模组容器", "使用匹配的旧模组副本查验。"),
+}
+
+
+def h(value):
+    return escape(str(value))
+
+
+def stack(value):
+    if value is None:
+        return "未读取或此槽未见"
+    fields = value.get("fields", {})
+    parts = [f"{value.get('id', '物品')} × {value['count']}"]
+    if "named" in fields:
+        parts.extend(["有名称" if fields["named"] else "无名称", f"损耗 {fields['damage']}",
+                      f"附魔 {fields['enchantCount']} 项", f"书本附魔 {fields['storedCount']} 项",
+                      f"自定义 {fields['customCount']} 项"])
+    elif fields:
+        parts.extend([f"名称 {fields['name'] if fields['name'] is not None else '未设置'}",
+                      f"损耗 {fields['damage']}"])
+        for k in ("enchants", "stored", "custom"):
+            pairs = json.dumps(fields[k], ensure_ascii=False, sort_keys=True)
+            parts.append(f"{LABELS[k]} {pairs}")
+    else:
+        parts.append("属性无法解码")
+    return " · ".join(parts)
+
+
+def row_html(row):
+    status = row["status"]
+    label = f"{row['ref']} · {GROUP[row['group']]}"
+    if row["slot"] is not None:
+        label += f" · 槽 {row['slot']}"
+    changes = [LABELS.get(key, key) for key in row["changes"] + row["flags"]]
+    if row["slot"] is None:
+        left, right = [f"读到 {v} 堆" if v is not None else "未核实" for v in row["observedStackCounts"]]
+    else:
+        left, right = stack(row["before"]), stack(row["after"])
+    local = ""
+    if "location" in row:
+        local = '<details><summary>本地定位与证据</summary><pre>' + h(
+            json.dumps(row, ensure_ascii=False, indent=2)) + '</pre></details>'
+    return (f'<article data-status="{status}"><div class="head"><b>{h(label)}</b>'
+            f'<strong>{STATUS[status]}</strong></div><h3>{h("、".join(changes) or "未发现所查字段差异")}</h3>'
+            f'<div class="pair"><div><small>来源</small>{h(left)}</div>'
+            f'<div><small>目标</small>{h(right)}</div></div><p>{h(row["action"])}</p>{local}</article>')
+
+
+def observations(record, caption, local):
+    dims = []
+    for dim in record["dimensions"]:
+        if dim["read"] is not None:
+            value = f'{dim["read"]} / {dim["allocated"]} 区块'
+        elif dim["observedRead"] is not None:
+            value = f'已读 {dim["observedRead"]}，总数未知'
+        else:
+            value = "未观测"
+        dims.append(f'<li>{h(dim["label"])} · {h(value)} · 区域文件 {dim["regionFiles"]}</li>')
+    gaps = []
+    for key, count in record["gaps"].items():
+        title, action = GAPS[key]
+        gaps.append(f"<li><b>{title} {count}</b>　{action}</li>")
+    more = ""
+    if local:
+        more = ("<details><summary>本地扫描明细</summary><pre>"
+                + h(json.dumps(record, ensure_ascii=False, indent=2)) + "</pre></details>")
+    version = {3465: "1.20.1", 3955: "1.21.1"}[record["dataVersion"]]
+    return (f"<section><h3>{caption} · {version}</h3><ul>{''.join(dims)}</ul>"
+            f"<ul class='gaps'>{''.join(gaps)}</ul>{more}</section>")
+
+
+def html(report):
+    local = report["mode"] == "local"
+    mode = "本地明细 · 含位置与名称，请勿公开" if local else "脱敏版 · 隐藏位置、角色标识和名称原文"
+    total = len(report["rows"])
+    buttons = [f'<button data-key="all" aria-pressed="true">全部 {total}</button>']
+    for key, title in STATUS.items():
+        number = report["totals"][key]
+        buttons.append(f'<button data-key="{key}" aria-pressed="false">{title} {number}</button>')
+    coverage = []
+    for key, item in report["coverage"].items():
+        value = f'{item["checked"]} / {item["observed"]}' if item["observed"] else "无可计项"
+        coverage.append(f'<span>{GROUP[key]}　<b>{value}</b></span>')
+    ordered = sorted(report["rows"], key=lambda row: list(STATUS).index(row["status"]))
+    rows = "".join(map(row_html, ordered)) or "<p>没有可列出的库存。请核对输入目录和缺读范围。</p>"
+    marker_count = len(report["placeholderRules"]) if local else report["placeholderRules"]
+    seed = "种子相同仍无法证明世界同源" if report["seedCheck"] == "same" else "无法核对种子"
+    check = observations(report["source"], "来源", local) + observations(report["target"], "目标", local)
+    return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>MCBridge · 存档差异</title><style>{CSS}</style></head>
+<body><main><header><b>MCBridge</b><span>{mode}</span></header>
+<h1>存档中哪些物品变了？</h1>
+<p>按原位置和槽位对照两份离线副本。{seed}，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
+<nav aria-label="按结果筛选">{''.join(buttons)}</nav>
+<p class="scope">下列比例只针对来源里已枚举的库存和物品堆。查到差异也算完成核对。全世界资产总量未知，无法给出保留率。</p>
+<div class="counts">{''.join(coverage)}</div>
+<h2>逐项核对</h2><p>每行对应一个直接槽位，或一组空库存、无法逐槽比对的记录。冲突项与占位均不计入相符。</p>
+<output aria-live="polite">显示 {total} 条</output>{rows}
+<h2>读取范围与下一步</h2><div class="pair">{check}</div>
+<footer>指定了 {marker_count} 个占位标识。只在运行时出现的占位可能无法从磁盘识别。未展开嵌套库存与存储网络，未验证机器、任务或实际取用。升级前请独立备份。</footer>
+</main><script>{SCRIPT}</script></body></html>"""
+
+
+CSS = """
+*{box-sizing:border-box}body{margin:0;color:#193235;background:#f4f6f5;font:15px/1.65 "Microsoft YaHei UI",sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 24px 50px;overflow-wrap:anywhere}
+header,.head,.counts,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.head{justify-content:space-between}header{border-bottom:1px solid #c0d5d1;padding-bottom:14px;font-size:13px}
+header b{font:700 19px Consolas,monospace;color:#075e52}h1{font-size:clamp(26px,4vw,40px);line-height:1.2;margin:28px 0 12px}
+h2{margin:24px 0 5px;font-size:21px}h3{font-size:17px;margin:8px 0}
+p,footer,output{color:#516669;margin:6px 0 10px}nav{margin:20px 0}
+button{font:inherit;font-size:14px;color:inherit;padding:7px 12px;background:white;border:1px solid #b8ceca;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:#163f42;color:white;border-color:#163f42}
+.counts{justify-content:space-between;background:#e1eee9;padding:13px 18px;border-radius:9px;font-size:14px}
+article,section{min-width:0;background:white;border:1px solid #d0dfdb;border-radius:10px;padding:16px 20px;margin-top:12px}
+strong,.gaps b{color:#895712}article[data-status=changed] strong,article[data-status=placeholder] strong{color:#a9321d}
+article[data-status=aligned] strong{color:#006353}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pair>div{min-width:0;padding:10px 12px;background:#f4f7f7;border-radius:6px}small{display:block;color:#506d69}
+.scope,article p,output,footer{font-size:13px}ul{padding-left:20px}li{margin:6px 0}
+summary{cursor:pointer;color:#165b55}pre{white-space:pre-wrap;font-size:12px}footer{margin-top:20px}
+@media(max-width:660px){main{padding:18px 14px}article,section{padding:14px}.pair{grid-template-columns:1fr;gap:6px}.counts span{width:46%}}
+@media print{nav,output{display:none}article[hidden]{display:block}article{break-inside:avoid}}
+"""
+SCRIPT = """
+const buttons=document.querySelectorAll('button'), rows=document.querySelectorAll('article');
+for(const b of buttons)b.addEventListener('click',()=>{
+  for(const other of buttons)other.setAttribute('aria-pressed',String(other===b));
+  let count=0;
+  for(const r of rows){r.hidden=b.dataset.key!=='all'&&b.dataset.key!==r.dataset.status;if(!r.hidden)count++}
+  document.querySelector('output').textContent='显示 '+count+' 条';
+});
+"""

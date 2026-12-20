@@ -33,6 +33,20 @@ def inflate(raw, codec):
     return data
 
 
+class Compound(dict):
+    """Keep tag kinds available for custom-field comparisons without changing JSON values."""
+
+    def __init__(self):
+        super().__init__()
+        self.kinds = {}
+
+
+class TagList(list):
+    def __init__(self, kind, values):
+        super().__init__(values)
+        self.kind = kind
+
+
 class Decoder:
     def __init__(self, data):
         self.raw = data
@@ -69,11 +83,12 @@ class Decoder:
         if tag == 8:
             return self.text()
         if tag == 10:
-            fields = {}
+            fields = Compound()
             while kind := self.number("B"):
                 key = self.text()
                 if key in fields:
                     raise ValueError("duplicate_field")
+                fields.kinds[key] = kind
                 fields[key] = self.node(kind, depth + 1)
             return fields
         if tag not in (7, 9, 11, 12):
@@ -87,7 +102,7 @@ class Decoder:
                 raise ValueError("invalid_list_tag")
             if count > self.remaining:
                 raise Unknown("nbt_complexity_limit")
-            return [self.node(kind, depth + 1) for _ in range(count)]
+            return TagList(kind, (self.node(kind, depth + 1) for _ in range(count)))
         # Keep arrays compact, including the 4 signed network-order ints of a UUID.
         return (tag, self.take(count * {7: 1, 11: 4, 12: 8}[tag]))
 

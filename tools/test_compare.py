@@ -1,0 +1,240 @@
+"""End-to-end comparison checks on disposable worlds. Does not launch Minecraft."""
+import gzip
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from migration import files, nbt
+from migration.audit import block_state
+from migration.compare import compare
+from migration.difference import html
+from test_inventory import PERSON, TOOLS, chunk, player, region, root, stack, string
+
+NAME = 'Secret</script><script>alert(42)</script>'
+ENCHANT = "minecraft:unbreaking"
+MARKER = "demo:sealed_crate"
+
+
+def pick(modern=False):
+    base = {"id": "minecraft:diamond_pickaxe", "Slot": 4}
+    if modern:
+        return dict(base, count=1, components={
+            "minecraft:damage": 12, "minecraft:custom_name": json.dumps(NAME),
+            "minecraft:enchantments": {"levels": {ENCHANT: 2}},
+            "minecraft:custom_data": {"privateKey": 7}})
+    return dict(base, Count=1, tag={"Damage": 12, "display": {"Name": json.dumps({"text": NAME})},
+                                  "Enchantments": [{"id": ENCHANT, "lvl": 2}], "privateKey": 7})
+
+
+def make(folder, version, content, seed=19, **data):
+    path = folder / "region/r.0.0.mca"
+    path.parent.mkdir(exist_ok=True, parents=True)
+    (folder / "level.dat").write_bytes(gzip.compress(root(
+        {"Data": {"DataVersion": version, "WorldGenSettings": {"seed": seed}, **data}})))
+    path.write_bytes(region([(0, 2, content)]))
+
+
+def target(*items):
+    return dict(chunk(contents=list(items)), DataVersion=3955)
+
+
+class ComparisonTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.left, self.right = self.base / "私人存档一", self.base / "世界二"
+        make(self.left, 3465, chunk(contents=[pick()]))
+        self.set_target(pick(True))
+
+    def set_target(self, *items):
+        make(self.right, 3955, target(*items))
+
+    def result(self, **options):
+        return compare(self.left, self.right, **options)
+
+    def cli(self, *args, reject=False):
+        proc = subprocess.run([sys.executable, "-B", TOOLS / "compare.py", self.left, self.right, *args],
+                              capture_output=True, cwd=self.base, timeout=18)
+        self.assertEqual(proc.returncode, 2 if reject else 0, proc.stderr)
+        self.assertFalse(proc.stdout if reject else proc.stderr)
+        return (proc.stderr if reject else proc.stdout).decode("utf8")
+
+    def test_equivalent_representation_and_read_only(self):
+        before = files.inventory(self.base)
+        report = json.loads(self.cli())
+        self.assertEqual(report["totals"]["aligned"], 1)
+        self.assertEqual(report["coverage"]["sourceStacks"], {"observed": 1, "checked": 1})
+        self.assertIsNone(report["worldRetention"])
+        self.assertEqual(before, files.inventory(self.base))
+
+    def test_each_attribute_detected_independently(self):
+        for field, key in [("name", "minecraft:custom_name"), ("damage", "minecraft:damage"),
+                           ("enchants", "minecraft:enchantments"), ("custom", "minecraft:custom_data")]:
+            with self.subTest(field=field):
+                item = pick(True)
+                del item["components"][key]
+                self.set_target(item)
+                row = self.result()["rows"][0]
+                self.assertEqual(row["changes"], [field])
+                self.assertEqual(row["status"], "changed")
+                self.assertTrue(row["action"])
+
+    def test_stored_enchantments_and_order(self):
+        extra = {"id": "minecraft:fortune", "lvl": 3}
+        book = dict(stack(1), id="minecraft:enchanted_book", tag={"StoredEnchantments": [
+            {"id": ENCHANT, "lvl": 2}, extra]})
+        make(self.left, 3465, chunk(contents=[book]))
+        current = {"Slot": 0, "id": book["id"], "count": 1, "components": {
+            "minecraft:stored_enchantments": {"levels": {extra["id"]: 3, ENCHANT: 2}}}}
+        self.set_target(current)
+        self.assertEqual(self.result()["totals"]["aligned"], 1)
+        del current["components"]["minecraft:stored_enchantments"]["levels"][ENCHANT]
+        self.set_target(current)
+        self.assertEqual(self.result()["rows"][0]["changes"], ["stored"])
+
+    def test_custom_numeric_types_not_collapsed(self):
+        from migration.attributes import custom_field
+        def sample(kind, fmt):
+            raw = b"\x0a\0\0" + bytes([kind]) + string("tag") + struct.pack(fmt, 7) + b"\0"
+            return custom_field(nbt.Decoder(raw).root(), "tag")
+        self.assertNotEqual(sample(1, ">b"), sample(3, ">i"))
+
+    def test_move_is_reported_at_both_locations(self):
+        self.set_target(dict(pick(True), Slot=5))
+        a, b = self.result()["rows"]
+        self.assertEqual((a["slot"], a["changes"]), (4, ["not_here"]))
+        self.assertEqual((b["slot"], b["changes"]), (5, ["new_here"]))
+        self.assertEqual(self.result()["coverage"]["sourceStacks"]["checked"], 0)
+
+    def test_type_and_amount_change(self):
+        self.set_target(dict(pick(True), id="minecraft:stick", count=7))
+        self.assertEqual(self.result()["rows"][0]["changes"], ["id", "count"])
+
+    def test_placeholder_item_has_priority_over_identical_count(self):
+        self.set_target(dict(pick(True), id=MARKER))
+        row = self.result(placeholders=[MARKER])["rows"][0]
+        self.assertEqual(row["status"], "placeholder")
+        self.assertNotIn(MARKER, json.dumps(row))
+        self.assertEqual(self.result()["totals"]["changed"], 1)
+
+    def test_placeholder_block_even_when_saved_item_is_identical(self):
+        data = target(pick(True))
+        data["sections"] = [{"Y": 4, "block_states": {"palette": [{"Name": MARKER}]}}]
+        make(self.right, 3955, data)
+        r = self.result(placeholders=[MARKER])
+        self.assertEqual(r["totals"]["placeholder"], 1)
+        self.assertEqual(r["totals"]["aligned"], 0)
+        self.assertEqual(r["coverage"]["sourceStacks"]["checked"], 0)
+
+    def test_packed_palette_references_exact_cell(self):
+        raw = bytearray(2048)
+        struct.pack_into(">Q", raw, 0, 16)
+        states = {"palette": [{"Name": "minecraft:chest"}, {"Name": MARKER}], "data": (12, bytes(raw))}
+        data = {"sections": [{"Y": -1, "block_states": states}]}
+        self.assertEqual(block_state(data, (0, -16, 0)), "minecraft:chest")
+        self.assertEqual(block_state(data, (1, -16, 0)), MARKER)
+        states["data"] = (12, b"")
+        self.assertIsNone(block_state(data, (1, -16, 0)))
+
+    def test_same_namespace_unexpected_state_never_passes(self):
+        data = target(pick(True))
+        data["sections"] = [{"Y": 4, "block_states": {"palette": [{"Name": "minecraft:stone"}]}}]
+        make(self.right, 3955, data)
+        row = self.result()["rows"][0]
+        self.assertEqual(row["status"], "unverified")
+        self.assertIn("block_state_conflict", row["flags"])
+
+    def test_large_drawer_counts_preserved_and_special_layout_blocked(self):
+        def drawer(version, amount, special=0):
+            data = dict(chunk(), DataVersion=version)
+            block = data["block_entities"][0]
+            block.pop("Items")
+            block["id"] = "extended_drawers:drawer"
+            block["items"] = [{"item": {"item": "minecraft:emerald"}, "amount": amount,
+                               "duping": special}] * 4
+            return data
+        make(self.left, 3465, drawer(3465, 256))
+        make(self.right, 3955, drawer(3955, 255))
+        result = self.result()
+        self.assertEqual(result["totals"]["changed"], 4)
+        self.assertEqual(result["rows"][0]["before"]["count"], 256)
+        make(self.right, 3955, drawer(3955, 256, 1))
+        self.assertEqual(self.result()["totals"]["unverified"], 1)
+
+    def test_old_player_version_is_unverified_even_if_counts_match(self):
+        legacy = dict(player(7), DataVersion=3465)
+        make(self.left, 3465, chunk(), Player=legacy)
+        make(self.right, 3955, target(), Player=legacy)
+        rows = [r for r in self.result()["rows"] if r["group"] != "container"]
+        self.assertEqual([r["flags"] for r in rows], [["old_player"], ["old_player"]])
+
+    def test_placeholder_entity_and_suspected_name(self):
+        data = target()
+        data["block_entities"][0]["id"] = "demo:placeholder"
+        make(self.right, 3955, data)
+        self.assertEqual(self.result()["totals"]["unverified"], 1)
+        self.assertEqual(self.result(placeholders=["demo:placeholder"])["totals"]["placeholder"], 1)
+
+    def test_private_storage_never_passes_on_outer_item_count(self):
+        for name, issue in [("minecraft:shulker_box", "nested_storage"),
+                            ("demo:backpack", "nested_storage"), ("ae2:cell", "storage_network")]:
+            old = dict(stack(), id=name)
+            make(self.left, 3465, chunk(contents=[old]))
+            self.set_target({"id": name, "Slot": 0, "count": 7})
+            row = self.result()["rows"][0]
+            self.assertEqual(row["status"], "unverified")
+            self.assertIn(issue, row["flags"])
+        data = target(pick(True))
+        data["block_entities"].append({"id": "ae2:drive", "x": 1, "y": 0, "z": 0})
+        make(self.right, 3955, data)
+        self.assertEqual(self.result()["target"]["gaps"]["storage_network"], 1)
+
+    def test_malformed_name_is_not_a_match(self):
+        item = pick(True)
+        item["components"]["minecraft:custom_name"] = "{broken"
+        self.set_target(item)
+        self.assertIn("malformed_fields", self.result()["rows"][0]["flags"])
+
+    def test_unconverted_chunk_or_damaged_file_not_a_loss(self):
+        make(self.right, 3955, chunk(contents=[pick()]))
+        self.assertEqual(self.result()["rows"][0]["flags"], ["old_chunk"])
+        (self.right / "region/r.0.0.mca").write_bytes(b"x")
+        report = self.result()
+        self.assertIn("chunk_not_read", report["rows"][0]["flags"])
+        self.assertEqual(report["totals"]["changed"], 0)
+        self.assertEqual(report["target"]["gaps"]["region_issues"], 1)
+
+    def test_conflict_does_not_double_player_or_affect_ender(self):
+        for path in (self.left, self.right):
+            make(path, 3465, chunk(), Player=player(5))
+        (self.right / "playerdata").mkdir()
+        (self.right / f"playerdata/{PERSON}.dat").write_bytes(gzip.compress(root(player(17))))
+        rows = self.result()["rows"]
+        self.assertEqual({r["group"]: r["status"] for r in rows},
+                         {"container": "aligned", "Inventory": "unverified", "EnderItems": "aligned"})
+
+    def test_redaction_and_html_escaping(self):
+        private = self.cli("--local", "--format", "html")
+        self.assertNotIn(NAME, private)
+        self.assertIn("Secret&lt;/script&gt;", private)
+        for raw in (self.cli(), self.cli("--format", "html")):
+            for secret in ["Secret", "privateKey", "私人存档一", "minecraft:diamond_pickaxe",
+                           "recordSha256", "actorSha256", "minecraft:overworld", "position"]:
+                self.assertNotIn(secret, raw)
+        self.assertEqual(html(json.loads(self.cli())), self.cli("--format", "html").strip())
+
+    def test_denies_wrong_seed_nested_or_invalid_marker(self):
+        self.cli("--placeholder-id", "not-an-id", reject=True)
+        with self.assertRaises(files.Refused):
+            compare(self.left, self.left / "region")
+        make(self.right, 3955, target(pick(True)), seed=21)
+        self.cli(reject=True)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
