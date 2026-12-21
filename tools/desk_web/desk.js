@@ -155,6 +155,7 @@ function review(data) {
       marker.placeholder = "可留空。仅填写已确认的命名空间和注册名。";
       details.append(node("summary","指定占位标识（可选）"),label,marker);
       const privateBox = option("local","显示本机明细，包含名称和坐标",false);
+      privateBox.append(node("p","需要从旧档恢复背包或潜影盒时，请勾选此项。发现候选槽位后可先预览。"));
       privateBox.append(node("p","默认报告隐藏角色、名称原文和坐标。启用明细后请勿公开文件。"));
       worldBox.append(node("p","请核对这两个世界是否来自同一快照。即使种子相同，也可能是不同世界。"),
         pair,details,privateBox);
@@ -368,6 +369,98 @@ function instanceBox(result, files) {
   box.append(node("p","Fabric Loader "+audit.loader+"　·　计划复制 "+(t.target+t.accepted)+" 个文件，约 "+bytes(audit.bytes)+"。未验证运行，原有冲突不会自动修复。","group"),output.field,build);
   return box;
 }
+function rescueBox(view, files) {
+  const box=node("section",undefined,"sheet");
+  box.id="slotRescue";
+  const report=files["world.json"], copy=view.copy, preview=view.preview;
+  const label=row=>{
+    const [x,y,z,slot]=row.slot;
+    const host=row.chest==="minecraft:chest"?"普通箱":"铁箱";
+    const item=row.id==="minecraft:shulker_box"?"潜影盒":"旅行背包";
+    return host+" ("+[x,y,z].join(", ")+") · 外槽 "+slot+" · "+item;
+  };
+  box.append(node("div","实验功能　/　仅本机","eyebrow"));
+  if (copy) {
+    box.append(node("h2","独立副本已生成"),line("副本目录",copy.ready),line("副本指纹",copy.fingerprint));
+    if (copy.error) box.append(node("p",copy.error,"notice"));
+    else {
+      const ok=copy.aligned===copy.count;
+      box.append(node("h3","旧档与新副本 · 自动复查"),
+        numbers([["所选主仓相符",copy.aligned+" / "+copy.count,!ok],
+                 ["全部已查主仓相符",copy.inner.aligned],["主仓有差异",copy.inner.changed,true],
+                 ["主仓未核实",copy.inner.unknown,true],["旧字段残留",copy.legacy,true]]));
+      if (!ok) box.append(node("p","仍有所选主仓未核实或存在差异，请保留备份并查看复查报告。","notice"));
+      box.append(node("p","这里仅统计主仓字段。外层差异和其他未验证范围请查看复查报告。"),
+        links(files,"rechecked"));
+    }
+    box.append(node("p","请用副本的另一份拷贝进入隔离实例，试取、放回、保存并重启核对。请勿覆盖原存档。","notice"));
+    return box;
+  }
+  box.append(node("h2",preview?"核对将要恢复的物品":"从旧档恢复指定容器"),
+    node("p","关闭游戏与同步程序。仅尝试恢复基础旅行背包或无染色潜影盒。已有新库存、未知物品或额外字段会阻止整批操作。"));
+  if (view.error) box.append(node("p",view.error,"notice lost"));
+  const choose=()=>{
+    const list=node("div",undefined,"offers");
+    const inputs=view.choices.map((row,index)=>{
+      const check=node("input"), field=node("label");
+      check.type="checkbox";
+      check.checked=!!preview?.indexes.includes(index);
+      field.append(check,label(row)+(row.legacy?"　仅见旧字段":"　主仓未读出"));
+      list.append(field);
+      return check;
+    });
+    const folder=draftFolder("副本存放位置","选择两个输入目录之外的已有文件夹");
+    const button=node("button","只读预览","primary"), status=node("span");
+    const update=()=>{
+      const count=inputs.filter(i=>i.checked).length;
+      status.textContent="已选 "+count+" 个，最多 64 个。预览不写入文件。";
+      button.disabled=!count || count>64 || !folder.input.value.trim();
+      button.dataset.locked=button.disabled?"yes":"no";
+    };
+    list.onchange=folder.input.oninput=update;
+    update();
+    button.onclick=()=>submit("preview-rescue",{report,output:folder.input.value.trim(),
+      indexes:inputs.flatMap((input,i)=>input.checked?[i]:[])});
+    const actions=node("div",undefined,"actions");
+    actions.append(status,button);
+    box.append(list,folder.field,actions);
+  };
+  if (!preview) {choose();return box;}
+  const body=node("div"), list=node("div",undefined,"rescueItems");
+  for (const row of preview.changes) {
+    const card=node("article");
+    card.append(node("b",label(row)));
+    for (const {slot,item} of row.contents) {
+      const parts=[item.id+" × "+item.count], c=item.components;
+      if (c) {
+        const name=JSON.parse(c["minecraft:custom_name"]);
+        parts.push("名称 "+(typeof name==="string"?name:name.text),"损伤 "+c["minecraft:damage"]);
+        for (const [id,lvl] of Object.entries(c["minecraft:enchantments"].levels))
+          parts.push((id==="minecraft:efficiency"?"效率":"耐久")+" "+lvl);
+      }
+      card.append(line("内槽 "+slot,parts.join(" · ")));
+    }
+    list.append(card);
+  }
+  const confirm=option("confirmRescue","我已核对两份存档来自同一世界，所选物品未取走、未转存",false);
+  const edit=node("button","重新选择槽位"), apply=node("button","生成副本并复查","primary");
+  const actions=node("div",undefined,"actions");
+  edit.onclick=()=>{body.remove();choose();};
+  const check=confirm.querySelector("input");
+  check.onchange=()=>{
+    apply.disabled=!check.checked;
+    apply.dataset.locked=apply.disabled?"yes":"no";
+  };
+  check.onchange();
+  apply.onclick=()=>submit("apply-rescue",{report,ticket:preview.ticket,confirm:check.checked});
+  actions.append(edit,apply);
+  body.append(list,line("新建目录",preview.workspace),
+    node("p","如果物品已被取走或转存，恢复可能造成重复。无法确认时，请停在预览。","notice"),
+    confirm,actions);
+  box.append(body);
+  return box;
+}
+
 function done(result, files) {
   mode = result.mode;
   const area = $("results"), actions = node("div",undefined,"heading");
@@ -422,7 +515,7 @@ function done(result, files) {
   }
   if (result.world) {
     const w=result.world, t=w.totals, box=node("section",undefined,"sheet");
-    box.append(node("h2","存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"));
+    box.append(node("h2",result.rescue?.copy?"原始体检 · 恢复前":"存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"));
     const missing = w.missingSlots.total - w.missingSlots.possibleMoves;
     if (w.stockedAtAir || missing || w.innerRisk.unread || w.innerRisk.empty) {
       const warnings = ["暂停升级，保留原档。"];
@@ -463,7 +556,10 @@ function done(result, files) {
       }
       if (w.gaps.some(x=>Object.keys(x).length)) box.append(node("p","有未覆盖范围，请查看报告底部的读取明细。","notice"));
     box.append(node("p","计数单位为槽位或整组记录。相符项不能证明整个存档安全。"),links(files,"world"));
+    if (!result.rescue && (w.innerRisk.unread || w.legacyConflicts))
+      box.append(node("p",w.mode==="local"?"当前未找到符合恢复范围的外槽。请在独立副本人工检查。":"如需尝试恢复指定槽位，请重新体检并勾选「显示本机明细」。"));
     area.append(box);
+    if (result.rescue) area.append(rescueBox(result.rescue,files));
   }
   if (result.mods) {
     const m=result.mods, t=m.totals, box=node("section",undefined,"sheet");
@@ -477,7 +573,9 @@ function done(result, files) {
   }
   if (Object.keys(files).length) area.append(node("p","报告只暂存在本机内存中。如需保留，请在下一次检查或退出前保存。"));
   show("results",2);
-  if (result.audit || result.draftError) $("instance")?.scrollIntoView({block:"nearest"});
+  if (result.rescue && (result.rescue.preview || result.rescue.copy || result.rescue.error))
+    $("slotRescue").scrollIntoView({block:"start"});
+  else if (result.audit || result.draftError) $("instance")?.scrollIntoView({block:"nearest"});
   else if (result.online || result.lookupError) $("lookup")?.scrollIntoView({block:"nearest"});
 }
 

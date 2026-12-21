@@ -583,6 +583,8 @@ FILES = [
     "tools/desk_web/example.json",
     "tools/desk_web/index.html",
     "tools/migration/desktop.py",
+    "tools/migration/desk_rescue.py",
+    "tools/test_desk_rescue.py",
     "tools/test_desk.py",
     "tools/migration/releases.py",
     "tools/migration/collect.py",

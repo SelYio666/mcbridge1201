@@ -13,7 +13,7 @@ import webbrowser
 
 sys.dont_write_bytecode = True
 
-from migration import collect, desktop, difference, files, instance, releases, solver
+from migration import collect, desktop, desk_rescue, difference, files, instance, releases, solver
 from migration.files import Refused
 
 WEB = Path(__file__).resolve().parent / "desk_web"
@@ -33,6 +33,7 @@ class Desk:
         self.inputs = None
         self.incoming = None
         self.documents = {}
+        self.rescue = None
         self.cancel_lookup = None
         self.state = {"phase": "idle"}
 
@@ -50,6 +51,20 @@ class Desk:
                 return {}
             if self.stop.is_set() or self.picking or self.state["phase"] == "busy":
                 raise Refused("任务正在运行，请等待完成")
+            if action in ("preview-rescue", "apply-rescue"):
+                last = self.state
+                if (not self.rescue or last["phase"] != "done"
+                        or data.get("report") != last["links"]["world.json"]):
+                    raise Refused("请在当前本机明细报告中选择恢复范围")
+                if action == "preview-rescue":
+                    request = self.rescue.start(data)
+                    self.progress("正在只读核对槽位与两份存档的指纹")
+                else:
+                    request = self.rescue.consume(data)
+                    self.progress("重新核对计划，在独立目录生成副本")
+                threading.Thread(target=self.rescue_job, args=(action, data, request, last),
+                                 daemon=False).start()
+                return {"phase": "busy"}
             if action in ("audit", "assemble", "solve", "collect"):
                 last = self.state
                 name = {"collect": "releases.json", "audit": "mods.json"}.get(action, "audit.json")
@@ -91,6 +106,7 @@ class Desk:
                     desktop.validate(self.plan, data)
                 plan, self.plan = self.plan, None
                 self.inputs = self.incoming = None
+                self.rescue = None
                 self.documents = {}
                 self.progress("正在准备")
                 threading.Thread(target=self.work, args=(action, data, plan), daemon=False).start()
@@ -106,6 +122,31 @@ class Desk:
             with self.lock:
                 self.picking = False
                 self.last_seen = time.monotonic()
+
+    def rescue_job(self, action, data, request, last):
+        links = dict(last["links"])
+        result = dict(last["result"])
+        view = {"choices": result["rescue"]["choices"]}
+        result["rescue"] = view
+        additions = {}
+        try:
+            if action == "preview-rescue":
+                view["preview"] = self.rescue.plan(request, data.get("output"))
+            else:
+                view["copy"], docs = self.rescue.apply(request, self.progress)
+                for name, content in docs.items():
+                    links[name] = "/report/" + secrets.token_urlsafe(20) + "/" + name
+                    additions[links[name]] = content
+        except Exception as exc:
+            view["error"] = desktop.explain(exc)
+            if action == "apply-rescue":
+                view["error"] += " 请重新预览。若留有未完成目录，请勿使用。" + request["workspace"]
+        with self.lock:
+            if "copy" in view:
+                self.rescue = None
+            self.documents.update(additions)
+            self.last_seen = time.monotonic()
+            self.state = {"phase": "done", "result": result, "links": links}
 
     def draft(self, action, data, last):
         links = dict(last["links"])
@@ -238,6 +279,13 @@ class Desk:
                     self.state = {"phase": "review", "plan": prepared}
             else:
                 result, documents = desktop.run(plan, data, self.progress)
+                session = None
+                if "world.json" in documents and result["world"]["mode"] == "local":
+                    session = desk_rescue.Session(plan, data, result, json.loads(documents["world.json"]))
+                    if session.choices:
+                        result["rescue"] = {"choices": session.choices}
+                    else:
+                        session = None
                 if "mods.json" in documents:
                     rows = releases.gaps(json.loads(documents["mods.json"]))
                     result["mods"]["projects"] = len({r["project"] for r in rows if r["project"]})
@@ -245,6 +293,7 @@ class Desk:
                 with self.lock:
                     self.documents = {names[key]: value for key, value in documents.items()}
                     self.inputs = plan if "mods.json" in documents else None
+                    self.rescue = session
                     self.state = {"phase": "done", "result": result, "links": names}
         except Exception as exc:
             with self.lock:

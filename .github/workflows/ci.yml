@@ -47,6 +47,9 @@ jobs:
       - name: Check selected-slot recovery and copy-only publication
         run: python -B tools/test_rescue.py
 
+      - name: Check desktop recovery consent, copy and recheck
+        run: python -B tools/test_desk_rescue.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 

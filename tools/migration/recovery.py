@@ -56,13 +56,16 @@ def chunk_at(data, location, version, cx, cz):
     return decoder, chunk
 
 
-def patch(old, new, selections):
+def patch(old, new, selections, observed):
     before, after = old[1], new[1]
     edits, rows = [], []
     for sel in selections:
         left, source = locate(before, sel)
         right, target = locate(after, sel)
         require(left == right, "箱子类型改变")
+        if observed is not None:
+            require(observed.get(sel) == [nbt.digest(source), nbt.digest(target)],
+                    "所选槽位在体检后发生变化，请重新体检")
         replacement, detail = restore(source, target)
         edits.append((*new[0].spans[id(target)], replacement))
         rows.append({"slot": list(sel), "chest": left, **detail})
@@ -107,7 +110,7 @@ def select(slots):
     return groups
 
 
-def prepare(roots, inventories, groups):
+def prepare(roots, inventories, groups, observed):
     require(seed(roots[0], 3465) == seed(roots[1], 3955), "世界种子不一致")
     total = sum(tree["files"][key]["size"] for tree, _ in inventories for key in groups)
     require(total <= 128 << 20, "选中区域文件合计超过 128 MiB，请缩小范围")
@@ -120,7 +123,7 @@ def prepare(roots, inventories, groups):
             require(index in a and index in b, "缺少对应区块")
             packed, rows, raw, edits = patch(
                 chunk_at(old, a[index], 3465, cx, cz),
-                chunk_at(new, b[index], 3955, cx, cz), selections)
+                chunk_at(new, b[index], 3955, cx, cz), selections, observed)
             start, capacity = (n * 4096 for n in b[index])
             require(len(packed) <= capacity, "原有扇区空间不足")
             new[start:start + capacity] = packed.ljust(capacity, b"\0")
@@ -135,13 +138,13 @@ def prepare(roots, inventories, groups):
     return changes, details
 
 
-def recover(source, upgraded, slots, output=None, confirm=None):
+def recover(source, upgraded, slots, output=None, confirm=None, *, observed=None):
     require((output is None) == (confirm is None), "生成副本需同时指定 --output 和 --confirm")
     groups = select(slots)
     roots = files.directory(source), files.directory(upgraded)
     files.disjoint(*roots)
     inventories = [files.inventory(root) for root in roots]
-    changes, details = prepare(roots, inventories, groups)
+    changes, details = prepare(roots, inventories, groups, observed)
     tree = inventories[1][0]
     expected = dict(tree, files={**tree["files"], **{k: metadata(v) for k, v in changes.items()}})
     plan = {"format": "mcbridge.recovery/1", "old": files.fingerprint(inventories[0][0]),
