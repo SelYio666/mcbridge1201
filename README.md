@@ -1,5 +1,7 @@
 # MCBridge · Minecraft Java 1.20.1 模组兼容与迁移体检
 
+**R18 实验命令行**　升级后箱子里的背包或潜影盒还在，内容却读不出来？如果保留了升级前的备份，可先[预览指定槽位的恢复方案](docs/rescue.md)。仅支持列明的布局和物品。核对无转存、无重复后，工具可生成独立副本。桌面版仍只做检查。
+
 **R16 本地预览**　在[存档对比报告](docs/compare.md)中优先显示原槽未见物品、容器原位变成空气、背包或潜影盒外层仍在但原有库存未读出等风险。请先在独立副本试跑，保存退出后再核对。
 
 [![ci](https://github.com/SelYio666/mcbridge1201/actions/workflows/ci.yml/badge.svg)](https://github.com/SelYio666/mcbridge1201/actions/workflows/ci.yml)

@@ -44,6 +44,9 @@ jobs:
       - name: Check nested inventory read limits, redaction and legacy conflicts
         run: python -B tools/test_nested.py
 
+      - name: Check selected-slot recovery and copy-only publication
+        run: python -B tools/test_rescue.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 
