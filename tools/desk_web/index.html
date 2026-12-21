@@ -63,6 +63,13 @@
           <p>会自动新建独立子目录，不覆盖已有文件。</p>
         </div>
       </section>
+      <section class="sheet" id="shutdownPanel">
+        <div class="eyebrow">独立检查 · 无需选择世界</div>
+        <h3>退出时保存了吗？</h3>
+        <p>退出游戏后，选择本次单人游戏的 logs/latest.log。只在本机读取，不保存日志原文。</p>
+        <div class="path"><input id="gameLog" placeholder="粘贴完整日志路径" aria-label="游戏日志路径" autocomplete="off" spellcheck="false"><button type="button" data-pick="gameLog" aria-label="浏览游戏日志">浏览…</button></div>
+        <button type="button" id="inspectLog">检查关服日志</button>
+      </section>
       <section id="example" class="example">
         <div class="eyebrow">样例存档</div><h3>386 件物品，数量没变</h3>
         <p>两把镐却丢失了名称、损耗和附魔。看看报告如何标出差异。</p>
@@ -80,7 +87,7 @@
     <div class="actions"><button type="button" class="back">返回修改</button><button class="primary" id="start" type="submit">开始体检</button></div>
   </form>
   <section id="results" hidden></section>
-  <footer><span>MCBridge　/　Windows 预览版 R20</span><span>默认离线。确认后才下载候选，不启动游戏，不自动升级存档。</span></footer>
+  <footer><span>MCBridge　/　Windows 预览版 R21</span><span>默认离线。确认后才下载候选，不启动游戏，不自动升级存档。</span></footer>
 </main>
 <noscript>请使用支持 JavaScript 的浏览器。</noscript>
 </body></html>

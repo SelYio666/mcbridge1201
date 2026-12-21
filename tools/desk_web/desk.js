@@ -66,7 +66,7 @@ function setup(which) {
   if (busy || closed) return;
   mode = which;
   const restoring = which === "restore";
-  $("instances").hidden = $("example").hidden = $("toggle").hidden = restoring;
+  $("shutdownPanel").hidden = $("instances").hidden = $("example").hidden = $("toggle").hidden = restoring;
   $("recovery").hidden = $("outputHeading").hidden = !restoring;
   $("source").required = $("target").required = !restoring;
   $("archive").required = restoring;
@@ -481,6 +481,18 @@ function done(result, files) {
   back.onclick = () => setup(mode);
   actions.append(node("h2",result.errors.length ? "有项目未完成" : mode==="restore" ? "恢复件已校验" : "体检结果"),back);
   area.replaceChildren(actions);
+  if (result.shutdown) {
+    const r=result.shutdown, box=node("section",undefined,"sheet");
+    box.append(node("div","单人游戏 · 关服日志","eyebrow"),node("h2",r.title),
+      node("p",r.advice,r.state==="saved"?"":"notice"));
+    if (r.note) box.append(node("p",r.note));
+    const bar=node("div",undefined,"links"), link=node("a","保存脱敏摘要","primary");
+    link.href=files["shutdown.json"];
+    link.download="MCBridge-shutdown.json";
+    bar.append(link);
+    box.append(node("p","此检查只看保存与关服事件。物品是否保留，仍需用旧档和试跑后的副本对比。"),bar);
+    area.append(box);
+  }
   for (const error of result.errors) area.append(node("div",error,"notice"));
   if (result.receipt) {
     const r = result.receipt;
@@ -659,12 +671,20 @@ for (const button of document.querySelectorAll("[data-pick]")) {
     const id=button.dataset.pick;
     picking=true;controls(true);warn();
     try {
-      const response=await api("pick",{kind:id.endsWith("Pack")?"pack":"folder"});
+      const response=await api("pick",{kind:id==="gameLog"?"log":id.endsWith("Pack")?"pack":"folder"});
       if(response.path) $(id).value=response.path;
     } catch(e) {warn(e.message);}
     finally {picking=false;controls(false);}
   };
 }
+$("inspectLog").onclick=()=>{
+  const path=$("gameLog").value.trim();
+  if (!path) {warn("请先选择游戏日志。");return;}
+  submit("shutdown",{path});
+};
+$("gameLog").onkeydown=e=>{
+  if(e.key==="Enter"){e.preventDefault();$("inspectLog").click();}
+};
 $("check").onclick=()=>setup("check");
 $("restore").onclick=()=>setup("restore");
 $("backup").onchange=updateOutput;

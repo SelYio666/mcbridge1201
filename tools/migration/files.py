@@ -74,6 +74,15 @@ def signature(info):
             info.st_size, info.st_mtime_ns, changed)
 
 
+def check_directory(before, after):
+    """Explain refusals without treating any one difference as harmless."""
+    if before != after:
+        fields = ("卷", "目录标识", "类型或权限", "链接数", "目录大小", "修改时间",
+                  "创建时间" if os.name == "nt" else "状态变化时间")
+        changes = "、".join(k for k, a, b in zip(fields, before, after) if a != b)
+        raise Refused(f"清点期间目录发生变化（{changes}）。请暂停游戏和同步后重新检查。")
+
+
 def lock(stream):
     """Hold until close. Java session.lock uses an OS byte-range lock."""
     try:
@@ -142,8 +151,7 @@ def inventory(root):
             else:
                 stamps[rel] = signature(meta)
                 tree["files"][rel] = transfer(child)
-        if signature(info) != signature(inspect(folder)):
-            raise Refused(f"清点期间目录发生变化 {folder}")
+        check_directory(stamps[folder.relative_to(root).as_posix()], signature(inspect(folder)))
 
     visit(root)
     return tree, stamps

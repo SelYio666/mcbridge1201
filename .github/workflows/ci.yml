@@ -53,6 +53,9 @@ jobs:
       - name: Check colored shulkers, host limits and equipment components
         run: python -B tools/test_recovery_items.py
 
+      - name: Check shutdown evidence, privacy and directory change refusals
+        run: python -B tools/test_shutdown.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 

@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 
 from migration import collect, desktop, desk_rescue, difference, files, instance, releases, solver
 from migration.files import Refused
+from migration import shutdown
 
 WEB = Path(__file__).resolve().parent / "desk_web"
 STATIC = {"/": ("index.html", "text/html"), "/desk.js": ("desk.js", "text/javascript"),
@@ -99,7 +100,7 @@ class Desk:
                 self.picking = True
                 response = queue.Queue()
                 self.dialogs.put((data.get("kind"), response))
-            elif action in ("prepare", "run"):
+            elif action in ("prepare", "run", "shutdown"):
                 if action == "run":
                     if not self.plan or data.get("ticket") != self.plan["ticket"]:
                         raise Refused("目录信息已失效，请重新检查")
@@ -278,7 +279,13 @@ class Desk:
                     self.plan = prepared
                     self.state = {"phase": "review", "plan": prepared}
             else:
-                result, documents = desktop.run(plan, data, self.progress)
+                if action == "shutdown":
+                    self.progress("正在本机核对进世界、关服和保存记录")
+                    report = shutdown.summary(desktop.absolute(data.get("path")))
+                    result = {"mode": "check", "errors": [], "shutdown": report}
+                    documents = {"shutdown.json": desktop.as_json(report)}
+                else:
+                    result, documents = desktop.run(plan, data, self.progress)
                 session = None
                 if "world.json" in documents and result["world"]["mode"] == "local":
                     session = desk_rescue.Session(plan, data, result, json.loads(documents["world.json"]))
@@ -312,6 +319,9 @@ def pick(kind):
         window.withdraw()
         window.attributes("-topmost", True)
         window.update()
+        if kind == "log":
+            return filedialog.askopenfilename(parent=window, title="选择单次游戏日志",
+                                              filetypes=[("游戏日志", "*.log *.txt")])
         if kind == "loader":
             return filedialog.askopenfilename(parent=window, title="选择 Fabric Loader 0.16.10",
                                               filetypes=[("Fabric Loader", "*.jar")])
