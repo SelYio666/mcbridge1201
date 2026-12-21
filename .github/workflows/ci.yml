@@ -26,6 +26,54 @@ jobs:
       - name: Replay read-only checkup and compare the CLI with the offline report
         run: python -B tools/test_checkup.py
 
+      - name: Exercise offline snapshot, interruption and restore on temporary directories
+        run: python -B tools/test_snapshot.py
+
+      - name: Check world coverage, player deduplication and offline Fabric file matching
+        run: python -B tools/test_inventory.py
+
+      - name: Compare item fields, reject placeholders and verify redaction
+        run: python -B tools/test_compare.py
+
+      - name: Check local UI workflows, output isolation and report lifetime
+        run: python -B tools/test_desk.py
+
+      - name: Check preflight warnings before a target world exists
+        run: python -B tools/test_preflight.py
+
+      - name: Check nested inventory read limits, redaction and legacy conflicts
+        run: python -B tools/test_nested.py
+
+      - name: Check selected-slot recovery and copy-only publication
+        run: python -B tools/test_rescue.py
+
+      - name: Check desktop recovery consent, copy and recheck
+        run: python -B tools/test_desk_rescue.py
+
+      - name: Check colored shulkers, host limits and equipment components
+        run: python -B tools/test_recovery_items.py
+
+      - name: Check shutdown evidence, privacy and directory change refusals
+        run: python -B tools/test_shutdown.py
+
+      - name: Check quad drawer attribute recovery and refusal cases
+        run: python -B tools/test_drawers.py
+
+      - name: Check transfer warnings before restoring inventories
+        run: python -B tools/test_transfers.py
+
+      - name: Check directory membership and file identity during inventory
+        run: python -B tools/test_directories.py
+
+      - name: Check opt-in Modrinth lookups with offline fixtures
+        run: python -B tools/test_releases.py
+
+      - name: Check isolated Fabric instance drafts
+        run: python -B tools/test_instance.py
+
+      - name: Check pinned offline Fabric solver contract
+        run: python -B tools/test_solver.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -53,3 +101,4 @@ jobs:
           node-version: "20"
 
       - run: node --check launcher/web/app.js
+      - run: node --check tools/desk_web/desk.js

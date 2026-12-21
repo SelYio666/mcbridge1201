@@ -1,0 +1,370 @@
+{
+  "schema": "mcbridge.compare/1",
+  "mode": "redacted",
+  "source": {
+    "dataVersion": 3465,
+    "dimensions": [
+      {
+        "label": "D1",
+        "status": "read",
+        "regionFiles": 4,
+        "allocated": 2025,
+        "read": 2025,
+        "observedRead": 2025,
+        "problemRegions": 0
+      },
+      {
+        "label": "D2",
+        "status": "not_observed",
+        "regionFiles": 0,
+        "allocated": null,
+        "read": null,
+        "observedRead": null,
+        "problemRegions": 0
+      },
+      {
+        "label": "D3",
+        "status": "not_observed",
+        "regionFiles": 0,
+        "allocated": null,
+        "read": null,
+        "observedRead": null,
+        "problemRegions": 0
+      }
+    ],
+    "gaps": {
+      "unobserved_dimensions": 2
+    },
+    "players": 0
+  },
+  "target": {
+    "dataVersion": 3955,
+    "dimensions": [
+      {
+        "label": "D1",
+        "status": "read",
+        "regionFiles": 4,
+        "allocated": 2025,
+        "read": 2025,
+        "observedRead": 2025,
+        "problemRegions": 0
+      },
+      {
+        "label": "D2",
+        "status": "not_observed",
+        "regionFiles": 0,
+        "allocated": null,
+        "read": null,
+        "observedRead": null,
+        "problemRegions": 0
+      },
+      {
+        "label": "D3",
+        "status": "not_observed",
+        "regionFiles": 0,
+        "allocated": null,
+        "read": null,
+        "observedRead": null,
+        "problemRegions": 0
+      }
+    ],
+    "gaps": {
+      "unobserved_dimensions": 2,
+      "old_chunks": 1976
+    },
+    "players": 0
+  },
+  "seedCheck": "same",
+  "placeholderRules": 0,
+  "totals": {
+    "aligned": 7,
+    "changed": 2,
+    "placeholder": 0,
+    "unverified": 0,
+    "added": 0
+  },
+  "coverage": {
+    "container": {
+      "observed": 3,
+      "checked": 3
+    },
+    "Inventory": {
+      "observed": 0,
+      "checked": 0
+    },
+    "EnderItems": {
+      "observed": 0,
+      "checked": 0
+    },
+    "sourceStacks": {
+      "observed": 8,
+      "checked": 8
+    }
+  },
+  "rows": [
+    {
+      "ref": "G0001",
+      "group": "container",
+      "slot": 0,
+      "status": "aligned",
+      "changes": [],
+      "flags": [],
+      "action": "抽查原位置，存盘重启后再核对实际使用。",
+      "before": {
+        "count": 256,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 256,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0001",
+      "group": "container",
+      "slot": 1,
+      "status": "changed",
+      "changes": [
+        "name",
+        "damage",
+        "enchants"
+      ],
+      "flags": [],
+      "action": "保留原件，在独立副本检查移位、字段改写和实际取用。",
+      "before": {
+        "count": 1,
+        "fields": {
+          "named": true,
+          "damage": 813,
+          "enchantCount": 1,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 1,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0001",
+      "group": "container",
+      "slot": 2,
+      "status": "aligned",
+      "changes": [],
+      "flags": [],
+      "action": "抽查原位置，存盘重启后再核对实际使用。",
+      "before": {
+        "count": 128,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 128,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0001",
+      "group": "container",
+      "slot": 3,
+      "status": "changed",
+      "changes": [
+        "name",
+        "damage",
+        "enchants"
+      ],
+      "flags": [],
+      "action": "保留原件，在独立副本检查移位、字段改写和实际取用。",
+      "before": {
+        "count": 1,
+        "fields": {
+          "named": true,
+          "damage": 415,
+          "enchantCount": 1,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 1,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0002",
+      "group": "container",
+      "slot": 0,
+      "status": "aligned",
+      "changes": [],
+      "flags": [],
+      "action": "抽查原位置，存盘重启后再核对实际使用。",
+      "before": {
+        "count": 1,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 1,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0002",
+      "group": "container",
+      "slot": 1,
+      "status": "aligned",
+      "changes": [],
+      "flags": [],
+      "action": "抽查原位置，存盘重启后再核对实际使用。",
+      "before": {
+        "count": 1,
+        "fields": {
+          "named": true,
+          "damage": 813,
+          "enchantCount": 1,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 1,
+        "fields": {
+          "named": true,
+          "damage": 813,
+          "enchantCount": 1,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0002",
+      "group": "container",
+      "slot": 2,
+      "status": "aligned",
+      "changes": [],
+      "flags": [],
+      "action": "抽查原位置，存盘重启后再核对实际使用。",
+      "before": {
+        "count": 1,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 1,
+        "fields": {
+          "named": false,
+          "damage": 0,
+          "enchantCount": 0,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0002",
+      "group": "container",
+      "slot": 3,
+      "status": "aligned",
+      "changes": [],
+      "flags": [],
+      "action": "抽查原位置，存盘重启后再核对实际使用。",
+      "before": {
+        "count": 1,
+        "fields": {
+          "named": true,
+          "damage": 415,
+          "enchantCount": 1,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      },
+      "after": {
+        "count": 1,
+        "fields": {
+          "named": true,
+          "damage": 415,
+          "enchantCount": 1,
+          "storedCount": 0,
+          "customCount": 0
+        }
+      }
+    },
+    {
+      "ref": "G0003",
+      "group": "container",
+      "slot": null,
+      "status": "aligned",
+      "changes": [],
+      "flags": [],
+      "action": "抽查原位置，存盘重启后再核对实际使用。",
+      "before": null,
+      "after": null,
+      "observedStackCounts": [
+        0,
+        0
+      ]
+    }
+  ],
+  "scope": "observed_direct_slots_only",
+  "worldRetention": null,
+  "limits": [
+    "static_only",
+    "hidden_runtime_placeholders",
+    "unscanned_private_storage",
+    "no_world_identity_proof",
+    "no_gameplay_guarantee"
+  ]
+}
