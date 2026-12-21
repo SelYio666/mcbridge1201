@@ -2,6 +2,7 @@
 from html import escape
 import json
 
+from . import furnace_line
 from .nested import MESSAGES
 from .loot import LABELS as LOOT_LABELS
 
@@ -191,6 +192,25 @@ def loot_side(side, fallback):
     return "战利品表" + name + (" · 有种子字段" if side["seedPresent"] else " · 无种子字段")
 
 
+def line_html(rows):
+    entries = []
+    for row in rows:
+        line = row.get("line")
+        if not line:
+            continue
+        delta = line["delta"]
+        result = "不计算差值" if delta is None else f"折算变化 {delta:+d} 件"
+        entries.append(f'<li><b>{h(row["ref"])} · {h(result)}</b><br>'
+                       f'来源　{h(furnace_line.describe(line["before"]))}<br>'
+                       f'目标　{h(furnace_line.describe(line["after"]))}</li>')
+    if not entries:
+        return ""
+    return ('<section><h2>电炉产线核对</h2><p>上漏斗 / 炉内输入 / 炉内输出 / 下漏斗 / 木桶'
+            '（件，? 表示未读出）</p><ul>' + "".join(entries) +
+            '</ul><p>仅对符合已测竖直布局和物料的两端，按一件原料对应一件成品试算。'
+            '取放、分流和配方变化都可能影响结果。差值不能证明损失，布局匹配也不能证明机器能运行。</p></section>')
+
+
 def furnace_html(report):
     rows = report.get("electricFurnaces", {}).get("rows", [])
     if not rows:
@@ -208,7 +228,8 @@ def furnace_html(report):
                        f'{h(where)} · {h(values)} · {h(result)}</li>')
     return ('<section class="balance"><h2>电炉储能</h2><ul>' + "".join(entries) +
             '</ul><p>库存按槽位另查。加工、供电和物流都可能改变读数，不能据此断定丢失。'
-            '建议在副本中先停机、取出成品，再核对升级和重启后的库存与储能。</p></section>')
+            '建议在副本中先停机、取出成品，再核对升级和重启后的库存与储能。</p></section>'
+            + line_html(rows))
 
 
 def row_html(row):

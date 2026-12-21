@@ -1,7 +1,7 @@
 """Pair directly observable inventories by identity and location, never by item name alone."""
 from collections import Counter
 
-from . import electric, loot
+from . import electric, furnace_line, loot
 
 from .attributes import risks
 from .audit import Audit
@@ -233,6 +233,9 @@ def compare(source, target, *, placeholders=(), local=False):
         reference = f"G{index:04d}"
         if key in old.power or key in new.power:
             furnaces.append(electric.compare(key, reference, old, new, known_seeds, local))
+            if key in old.lines or key in new.lines:
+                furnaces[-1]["line"] = furnace_line.compare(old.lines.get(key), new.lines.get(key),
+                                                           furnaces[-1]["delta"] is not None)
         if group == "container":
             where = {"dimension": key[1], "position": key[2], "targetBlock": new.states.get(key)}
         else:
@@ -300,6 +303,7 @@ def compare(source, target, *, placeholders=(), local=False):
     records = [(row["ref"], store) for row in rows for store in row.get("backpackRecords", ())]
     candidates = list(moves.candidates(local))
     missing = mark_missing(rows, candidates)
+    deltas = [r["line"]["delta"] for r in furnaces if "line" in r]
     return {"schema": "mcbridge.compare/1", "mode": "local" if local else "redacted",
             "source": source_info, "target": target_info, "seedCheck": "same" if known_seeds else "unknown",
             "placeholderRules": sorted(set(placeholders)) if local else len(set(placeholders)),
@@ -307,6 +311,10 @@ def compare(source, target, *, placeholders=(), local=False):
             "possibleMoves": candidates, "missingSlots": missing,
             "quantityBalance": moves.balance(local, known_seeds),
             "lootTables": loot.summary(rows),
+            "furnaceLines": {"observed": len(deltas), "unverified": deltas.count(None),
+                             "decreased": sum(d is not None and d < 0 for d in deltas),
+                             "increased": sum(d is not None and d > 0 for d in deltas),
+                             "same": deltas.count(0)},
             "electricFurnaces": {"rows": furnaces, "summary": {
                 state: sum(row["status"] == state for row in furnaces)
                 for state in ("same", "changed", "unverified")}},

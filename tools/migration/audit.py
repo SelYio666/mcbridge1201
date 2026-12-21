@@ -3,13 +3,13 @@ from collections import Counter, defaultdict
 import struct
 
 from .attributes import attributes, risks
-from . import drawers, electric
+from . import drawers, electric, furnace_line
 from .nested import attach
 from .loot import reference
 from .world import scan_world, slots
 
 
-def block_state(chunk, pos):
+def palette_entry(chunk, pos):
     """Look up one expected cell. A palette entry alone is not evidence of a placeholder."""
     x, y, z = pos
     sections = chunk.get("sections")
@@ -36,7 +36,11 @@ def block_state(chunk, pos):
         index = (value >> (offset * bits)) & ((1 << bits) - 1)
     if index >= len(palette) or not isinstance(palette[index], dict):
         return None
-    name = palette[index].get("Name")
+    return palette[index]
+
+
+def block_state(chunk, pos):
+    name = (palette_entry(chunk, pos) or {}).get("Name")
     return name if isinstance(name, str) else None
 
 
@@ -72,6 +76,7 @@ class Audit:
         self.states = {}
         self.extra = {}
         self.power = {}
+        self.lines = {}
         self.loot = {}
         self.unknown = Counter()
         self.unknown_positions = {}
@@ -116,7 +121,7 @@ class Audit:
     def loot_table(self, dim, pos, block):
         self.loot["container", dim, pos] = reference(block)
 
-    def other(self, dim, pos, block, chunk):
+    def other(self, dim, pos, block, chunk, blocks):
         version = chunk["DataVersion"]
         name = block["id"]
         key = ("container", dim, pos)
@@ -129,6 +134,10 @@ class Audit:
                     items, self.power[key] = electric.read(block, version, block_state(chunk, pos), self)
                 except ValueError:
                     pass
+                line = furnace_line.observe(pos, blocks, lambda p: palette_entry(chunk, p) or {},
+                                            version, items, self.placeholders)
+                if line is not None:
+                    self.lines[key] = line
             self.extra[key] = (name, items)
             return
         if name in self.placeholders or "possible_placeholder" in risks(name):

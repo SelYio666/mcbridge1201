@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from html import escape
 
-from . import electric, files, instance, locations, mods, nested
+from . import electric, files, furnace_line, instance, locations, mods, nested
 from .audit import Audit
 from .difference import GAPS
 from .world import IDENTIFIER
@@ -114,7 +114,7 @@ def scan(world, target, progress=lambda _: None, *, local=False):
     gaps = audit.gaps()
     incomplete = bool(gaps or blind or invalid or not declarations or info["unreadable"])
     report = {"schema": "mcbridge.preflight/1", "sourceVersion": "1.20.1", "targetVersion": instance.GAME,
-            "furnaces": electric.summary(audit),
+            "furnaces": electric.summary(audit), "furnaceLines": furnace_line.summary(audit.lines),
             "target": info, "gaps": gaps, "invalidIds": invalid, "blindStacks": blind, "inner": inner,
             "totals": {k: totals[k] for k in STATUS}, "rows": rows, "incomplete": incomplete,
             "worldRetention": None, "limits": ["namespace_heuristic", "direct_slots_and_block_entities",
@@ -128,7 +128,16 @@ def scan(world, target, progress=lambda _: None, *, local=False):
 def redact(report):
     return {k: report[k] for k in ("schema", "sourceVersion", "targetVersion", "target", "gaps", "invalidIds",
                                     "blindStacks", "inner", "totals", "rows", "incomplete", "worldRetention", "limits",
-                                    "furnaces")}
+                                    "furnaces", "furnaceLines")}
+
+
+def line_html(counts):
+    if not counts["observed"]:
+        return ""
+    return (f'<h2>电炉附近的漏斗</h2><aside>共 {counts["observed"]} 台电炉，'
+            f'上漏斗有物品 {counts["upperLoaded"]} 台，下漏斗有物品 {counts["lowerLoaded"]} 台，'
+            f'连接或物料未核实 {counts["unverified"]} 台。各项可能重叠。'
+            '请先在旧版副本停止上料，核对漏斗朝向、进出料设置和收集木桶。炉内空槽不代表产线已清空。</aside>')
 
 
 def furnace_html(counts):
@@ -152,6 +161,8 @@ def html(report):
     t, info = report["totals"], report["target"]
     title = ("暂停升级，先核对缺口" if t["absent"] else
              "暂停升级，先检查电炉输入槽" if report["furnaces"]["stacked"] else
+             "暂停升级，先检查电炉附近的漏斗" if any(report["furnaceLines"][key]
+                                                  for key in ("upperLoaded", "lowerLoaded", "unverified")) else
              "有未核实的记录，请先复查" if report["incomplete"] or any(t[k] for k in STATUS if k != "direct")
              else "当前范围未见同名缺口，仍需副本验证")
     rows = []
@@ -187,6 +198,7 @@ article h3,article p{{margin:6px 0}}article small{{color:#91400e}}.stack{{border
 <h1>{title}</h1><aside>未找到同名 ID 的命名空间 <strong>{t["absent"]}</strong> 个，另有 {t["alias"]+t["nested"]+t["review"]} 个需复查。{warning}
 注册名前缀可能与模组 ID 不同。缺口不等于损失，同名也不保证可用。</aside>
 {furnace_html(report["furnaces"])}
+{line_html(report["furnaceLines"])}
 <p>目标目录共 {info["files"]} 个 JAR，跳过仅限服务端的文件 {info["serverOnly"]} 个，描述未读全 {info["unreadable"]} 个。
 仅核对所选目录。替换文件或生成新草稿后，请重新扫描。</p>
 <p>读取内层主仓 <b>{inner["read"]}</b> 个，共 <b>{inner["stacks"]}</b> 堆物品（含原版），其中无物品记录的主仓 {inner["empty"]} 个。

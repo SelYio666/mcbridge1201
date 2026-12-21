@@ -68,6 +68,9 @@ jobs:
       - name: Check Tech Reborn electric furnace inventory and energy comparisons
         run: python -B tools/test_electric.py
 
+      - name: Check vertical furnace line observations and unsupported layouts
+        run: python -B tools/test_furnace_line.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 

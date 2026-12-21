@@ -1,7 +1,7 @@
 """Opt-in source positions for the preflight report. Never serialize raw NBT or filenames."""
 from html import escape
 
-from . import electric
+from . import electric, furnace_line
 from .nested import MESSAGES, walk
 from .world import IDENTIFIER
 
@@ -101,6 +101,12 @@ def collect(audit, declarations):
             record["furnace"] = {"state": state, "energy": energy}
             record["action"] = electric.ADVICE[state] + action
             urgent = urgent or state in ("stacked", "unknown")
+            if key in audit.lines:
+                line = audit.lines[key]
+                record["furnace"]["line"] = line
+                if line["upper"] or line["lower"] or not line["matched"]:
+                    urgent = True
+                    record["action"] = "先停止上料，检查相邻漏斗、进出料设置和收集木桶。" + record["action"]
         record["priority"] = "first" if urgent else "review"
         records.append(record)
 
@@ -172,6 +178,10 @@ def render(records, status):
         stale = "版本与世界不一致，需核对旧记录。" if record["stale"] else ""
         parts.append(f'<article><h3>{escape(title)} <small>{note}</small></h3>'
                      f'<b>{escape(source)}</b><p>{stale}{escape(record["action"])}</p>')
+        line = record.get("furnace", {}).get("line")
+        if line:
+            parts.append('<p>上漏斗 / 炉内输入 / 炉内输出 / 下漏斗 / 木桶（件，? 表示未读出）<br>'
+                         + escape(furnace_line.describe(line)) + '</p>')
         for item in record["items"] or ():
             line = f'{slot_label(kind, item["slot"])}　{item["id"]} × {item["count"]}'
             parts.append(f'<p class="stack"><b>{escape(line)}</b> · {labels[item["status"]]}'

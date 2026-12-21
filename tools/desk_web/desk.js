@@ -532,9 +532,10 @@ function done(result, files) {
     box.append(bar);area.append(box);
   }
   if (result.preflight) {
-    const w=result.preflight,t=w.totals,f=w.furnaces,box=node("section",undefined,"sheet");
+    const w=result.preflight,t=w.totals,f=w.furnaces,lines=w.furnaceLines,box=node("section",undefined,"sheet");
     const message = t.absent ? "暂停升级。先核对缺少同名声明的命名空间和旧档中的物品。"
       : f?.stacked ? "暂停升级，先检查电炉输入槽。"
+      : lines?.upperLoaded || lines?.lowerLoaded || lines?.unverified ? "暂停升级，先检查电炉附近的漏斗。"
       : w.incomplete || t.alias+t.nested+t.review ? "有未核实的记录，请先查阅报告。" : "已读范围未见同名缺口，仍需在副本中验证。";
     box.append(node("h2","升级前预警"),node("p",message,"notice"),
       numbers([["未见同名 ID",t.absent,true],["待核对",t.alias+t.nested+t.review,true],["有同名声明",t.direct]]),
@@ -544,6 +545,12 @@ function done(result, files) {
         numbers([["输入槽堆叠",f.stacked,true],["单件输入",f.single],["仅其他槽有物品",f.other],
           ["三槽未见物品",f.empty],["未核实",f.unknown,true]]),
         node("p","先在旧版副本停止上料，核对出料、上下游库存和储能。槽位记录不能证明机器正在加工。"));
+    }
+    if (lines?.observed) {
+      box.append(node("h3","电炉附近的漏斗"),
+        numbers([["上漏斗有物品",lines.upperLoaded,true],["下漏斗有物品",lines.lowerLoaded,true],
+          ["连接或物料未核实",lines.unverified,true]]),
+        node("p","按电炉计数，各项可能重叠。请检查漏斗朝向、进出料设置和收集木桶。"));
     }
     if (w.inner.read || w.inner.unresolved) {
       box.append(node("h3","背包与潜影盒等内部存储"),
@@ -564,6 +571,12 @@ function done(result, files) {
     box.append(node("h2",result.rescue?.copy?"原始体检 · 恢复前":"存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"));
     const missing = w.missingSlots.total - w.missingSlots.possibleMoves;
     const energy = w.furnaceEnergy;
+    const lines = w.furnaceLines;
+    if (lines?.observed)
+      box.append(node("h3","电炉产线核对"),
+        numbers([["折算减少",lines.decreased,true],["折算增加",lines.increased],["折算相同",lines.same],
+          ["未核实",lines.unverified,true]]),
+        node("p","按产线计数。仅对匹配布局按一比一试算，请打开报告核对五处读数。差值不能证明损失。"));
     if (energy && (energy.changed || energy.same || energy.unverified))
       box.append(node("p","电炉储能 · "+energy.changed+" 台变化，"+energy.same+" 台相同，"+energy.unverified+
         " 台未核实。请打开存档报告核对库存和供电情况，正常加工也会耗电。","notice"));
