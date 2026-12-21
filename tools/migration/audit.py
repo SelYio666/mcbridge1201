@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 import struct
 
 from .attributes import attributes, risks
-from . import drawers
+from . import drawers, electric
 from .nested import attach
 from .loot import reference
 from .world import scan_world, slots
@@ -71,6 +71,7 @@ class Audit:
         self.targets = defaultdict(list)
         self.states = {}
         self.extra = {}
+        self.power = {}
         self.loot = {}
         self.unknown = Counter()
         self.unknown_positions = {}
@@ -115,10 +116,20 @@ class Audit:
     def loot_table(self, dim, pos, block):
         self.loot["container", dim, pos] = reference(block)
 
-    def other(self, dim, pos, block, version):
+    def other(self, dim, pos, block, chunk):
+        version = chunk["DataVersion"]
         name = block["id"]
         key = ("container", dim, pos)
         if name == "minecraft:ender_chest":
+            return
+        if name == electric.ID:
+            items = self.power[key] = None
+            if version == self.version and name not in self.placeholders:
+                try:
+                    items, self.power[key] = electric.read(block, version, block_state(chunk, pos), self)
+                except ValueError:
+                    pass
+            self.extra[key] = (name, items)
             return
         if name in self.placeholders or "possible_placeholder" in risks(name):
             self.extra[key] = (name, None)

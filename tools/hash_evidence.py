@@ -593,6 +593,8 @@ FILES = [
     "tools/migration/transfers.py",
     "tools/test_transfers.py",
     "tools/test_directories.py",
+    "tools/migration/electric.py",
+    "tools/test_electric.py",
     "tools/test_desk.py",
     "tools/migration/releases.py",
     "tools/migration/collect.py",

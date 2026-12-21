@@ -556,6 +556,10 @@ function done(result, files) {
     const w=result.world, t=w.totals, box=node("section",undefined,"sheet");
     box.append(node("h2",result.rescue?.copy?"原始体检 · 恢复前":"存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"));
     const missing = w.missingSlots.total - w.missingSlots.possibleMoves;
+    const energy = w.furnaceEnergy;
+    if (energy && (energy.changed || energy.same || energy.unverified))
+      box.append(node("p","电炉储能 · "+energy.changed+" 台变化，"+energy.same+" 台相同，"+energy.unverified+
+        " 台未核实。请打开存档报告核对库存和供电情况，正常加工也会耗电。","notice"));
     if (w.stockedAtAir || missing || w.innerRisk.unread || w.innerRisk.empty) {
       const warnings = ["暂停升级，保留原档。"];
       if (w.stockedAtAir) warnings.push(w.stockedAtAir+" 处原有物品的容器位置已读到空气。");

@@ -191,6 +191,26 @@ def loot_side(side, fallback):
     return "战利品表" + name + (" · 有种子字段" if side["seedPresent"] else " · 无种子字段")
 
 
+def furnace_html(report):
+    rows = report.get("electricFurnaces", {}).get("rows", [])
+    if not rows:
+        return ""
+    slots = {}
+    for item in report["rows"]:
+        slots.setdefault(item["ref"], item["slot"])
+    entries = []
+    for row in rows:
+        ref = row["ref"]
+        where = f' · {row["dimension"]} {row["position"]}' if "position" in row else ""
+        values = " → ".join(str(row[k]) if row[k] is not None else "未读出" for k in ("before", "after"))
+        result = "未核实" if row["delta"] is None else f'变化 {row["delta"]:+d}' if row["delta"] else "储能相同"
+        entries.append(f'<li><a href="#{h(ref)}-s{h(slots[ref])}">{h(ref)} 库存</a>'
+                       f'{h(where)} · {h(values)} · {h(result)}</li>')
+    return ('<section class="balance"><h2>电炉储能</h2><ul>' + "".join(entries) +
+            '</ul><p>库存按槽位另查。加工、供电和物流都可能改变读数，不能据此断定丢失。'
+            '建议在副本中先停机、取出成品，再核对升级和重启后的库存与储能。</p></section>')
+
+
 def row_html(row):
     status = row["status"]
     label = f"{row['ref']} · {GROUP[row['group']]}"
@@ -324,6 +344,7 @@ def html(report):
 <body><main><header><b>MCBridge</b><span>{mode}</span></header>
 <h1>存档中哪些物品变了？</h1>
 {warning}
+{furnace_html(report)}
 {moves_html(report.get("possibleMoves"))}
 {balance_html(report.get("quantityBalance"))}
 {loot_html(report)}
@@ -335,7 +356,7 @@ def html(report):
 <h2>逐项核对</h2><p>每行对应一个直接槽位，或一组空库存、无法逐槽比对的记录。冲突项与占位均不计入相符。</p>
 <output aria-live="polite">显示 {total} 条</output>{rows}
 <h2>读取范围与下一步</h2><div class="pair">{check}</div>
-<footer>指定了 {marker_count} 个占位标识。只在运行时出现的占位可能无法从磁盘识别。仅查已识别的旅行背包主仓和潜影盒，未验证存储网络、机器、任务或实际取用。升级前请独立备份。</footer>
+<footer>指定了 {marker_count} 个占位标识。只在运行时出现的占位可能无法从磁盘识别。仅查已识别的库存和部分电炉储能，未验证存储网络、机器功能、任务或实际取用。升级前请独立备份。</footer>
 </main><script>{SCRIPT}</script></body></html>"""
 
 

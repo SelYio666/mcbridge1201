@@ -226,6 +226,7 @@ def run(plan, data, progress):
                                "legacyConflicts": diff["legacyConflicts"],
                                "conflictingSlots": diff["conflictingSlots"],
                                "possibleMoveCount": len(diff["possibleMoves"]),
+                               "furnaceEnergy": diff["electricFurnaces"]["summary"],
                                "lootTables": {k: v for k, v in diff["lootTables"].items() if k != "references"},
                                "quantityBalance": {k: v for k, v in diff["quantityBalance"].items() if k != "rows"},
                                "gaps": [diff[k]["gaps"] for k in ("source", "target")]}

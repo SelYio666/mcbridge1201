@@ -142,7 +142,7 @@ class Ledger:
                 continue
             key = block["id"]
             if self.audit is not None and key not in CONTAINERS:
-                self.audit.other(dim, pos, block, chunk["DataVersion"])
+                self.audit.other(dim, pos, block, chunk)
             if key == "minecraft:ender_chest":
                 self.ender_blocks += 1
             elif key not in CONTAINERS:

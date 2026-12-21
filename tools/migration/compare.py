@@ -1,7 +1,7 @@
 """Pair directly observable inventories by identity and location, never by item name alone."""
 from collections import Counter
 
-from . import loot
+from . import electric, loot
 
 from .attributes import risks
 from .audit import Audit
@@ -224,12 +224,15 @@ def compare(source, target, *, placeholders=(), local=False):
         raise Refused("世界种子不同，拒绝把两个存档当成同一世界比较")
     rows = []
     moves = MoveIndex()
+    furnaces = []
     counts = Counter()
     coverage = {name: {"observed": 0, "checked": 0} for name in
                 ("container", "Inventory", "EnderItems", "sourceStacks")}
     for index, key in enumerate(sorted(old.groups.keys() | new.groups.keys()), 1):
         group = key[0]
         reference = f"G{index:04d}"
+        if key in old.power or key in new.power:
+            furnaces.append(electric.compare(key, reference, old, new, known_seeds, local))
         if group == "container":
             where = {"dimension": key[1], "position": key[2], "targetBlock": new.states.get(key)}
         else:
@@ -304,6 +307,9 @@ def compare(source, target, *, placeholders=(), local=False):
             "possibleMoves": candidates, "missingSlots": missing,
             "quantityBalance": moves.balance(local, known_seeds),
             "lootTables": loot.summary(rows),
+            "electricFurnaces": {"rows": furnaces, "summary": {
+                state: sum(row["status"] == state for row in furnaces)
+                for state in ("same", "changed", "unverified")}},
             "stockedAtAir": sum("target_air" in row["flags"] for row in rows),
             "innerRisk": {key: sum(r.get("innerRisk") == key for r in rows) for key in ("unread", "empty")},
             "legacyConflicts": len({(ref, store["path"][0]) for ref, store in records}),
