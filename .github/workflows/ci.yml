@@ -59,6 +59,9 @@ jobs:
       - name: Check quad drawer attribute recovery and refusal cases
         run: python -B tools/test_drawers.py
 
+      - name: Check transfer warnings before restoring inventories
+        run: python -B tools/test_transfers.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 

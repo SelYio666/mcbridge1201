@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import desk
 from migration import desktop, files
-from test_rescue import Rescue as WorldFixture
+from test_rescue import Byte, Rescue as WorldFixture
 
 # Reuse the typed region fixtures without inheriting the CLI tests.
 make_worlds, seed_worlds = WorldFixture.setUp, WorldFixture.seed
@@ -102,6 +102,20 @@ class DesktopRescue(unittest.TestCase):
             a["block_entities"][0]["Items"][0]["tag"]["BlockEntityTag"]["Items"][0]["id"] = "minecraft:coal"
         self.seed(alter=change)
         self.assertIn("体检后发生变化", self.preview()["error"])
+
+    def test_transfer_blocks_preview_and_invalidates_previous_ticket(self):
+        self.check()
+        first = self.preview()["preview"]
+        self.assertEqual(first["transferCheck"]["scope"], "readable_slots")
+        def moved(old, new):
+            new["block_entities"][0]["Items"].append(dict(Slot=Byte(5), id="minecraft:diamond", count=1))
+        self.seed(alter=moved)
+        view = self.preview()
+        self.assertIn("疑似转存", view["error"])
+        self.assertNotIn("preview", view)
+        with self.assertRaises(files.Refused):
+            self.apply(first["ticket"])
+        self.assertFalse(Path(first["workspace"]).exists())
 
     def test_changed_tree_after_preview(self):
         self.check()

@@ -442,6 +442,12 @@ function rescueBox(view, files) {
   };
   if (!preview) {choose();return box;}
   const body=node("div"), list=node("div",undefined,"rescueItems");
+  const transfer=preview.transferCheck;
+  if (transfer.scope==="readable_slots") {
+    body.append(node("p","已检查 "+transfer.itemTypes+" 种待恢复物品，在其他可读槽位未发现同类物品增加。"));
+    if (Object.keys(transfer.oldGaps).length || Object.keys(transfer.upgradedGaps).length)
+      body.append(node("p","有未读出的库存或未覆盖区域，仍可能存在转存。请先查看存档差异报告，核对未验证范围。","notice"));
+  }
   for (const row of preview.changes) {
     const card=node("article");
     card.append(node("b",label(row)));

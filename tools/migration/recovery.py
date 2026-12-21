@@ -4,7 +4,7 @@ import hashlib
 import struct
 import zlib
 
-from . import drawers, files, nbt, regions, snapshot
+from . import drawers, files, nbt, regions, snapshot, transfers
 from .audit import block_state
 from .recovery_items import require, restore, schema
 from .world import CONTAINERS
@@ -163,7 +163,8 @@ def recover(source, upgraded, slots, output=None, confirm=None, *, observed=None
     expected = dict(tree, files={**tree["files"], **{k: metadata(v) for k, v in changes.items()}})
     plan = {"format": "mcbridge.recovery/1", "old": files.fingerprint(inventories[0][0]),
             "upgraded": files.fingerprint(tree), "result": files.fingerprint(expected),
-            "regions": sorted(changes), "changes": details}
+            "regions": sorted(changes), "changes": details,
+            "transferCheck": transfers.check(roots, details)}
     pin = files.fingerprint(plan)
     report = {"plan": plan, "pin": pin}
     if output is not None:

@@ -108,7 +108,8 @@ class Session:
         observed = {tuple(self.choices[i]["slot"]): self.choices[i]["observed"] for i in indexes}
         job = recovery.recover(*self.worlds, list(observed), observed=observed)
         self.preview = {"ticket": secrets.token_urlsafe(20), "indexes": indexes, "pin": job["pin"],
-                        "workspace": str(folder), "changes": job["plan"]["changes"]}
+                        "workspace": str(folder), "changes": job["plan"]["changes"],
+                        "transferCheck": job["plan"]["transferCheck"]}
         return self.preview
 
     def apply(self, preview, progress):
