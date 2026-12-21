@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 import struct
 
 from .attributes import attributes, risks
+from . import drawers
 from .nested import attach
 from .loot import reference
 from .world import scan_world, slots
@@ -60,10 +61,7 @@ def drawer_items(block, version, audit):
             raise ValueError("unknown_drawer_record")
         if obj == {"item": "minecraft:air"} and entry["amount"] == 0:
             continue
-        stack = {key: value for key, value in obj.items() if key != "item"}
-        stack.update(id=obj["item"], Slot=index)
-        stack["Count" if version == 3465 else "count"] = entry["amount"]
-        stacks.append(stack)
+        stacks.append(drawers.stack(obj, entry["amount"], index, version))
     return slots(stacks, range(4), version, audit)
 
 

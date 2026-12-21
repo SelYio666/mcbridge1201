@@ -155,7 +155,7 @@ function review(data) {
       marker.placeholder = "可留空。仅填写已确认的命名空间和注册名。";
       details.append(node("summary","指定占位标识（可选）"),label,marker);
       const privateBox = option("local","显示本机明细，包含名称和坐标",false);
-      privateBox.append(node("p","需要从旧档恢复背包或潜影盒时，请勾选此项。发现候选槽位后可先预览。"));
+      privateBox.append(node("p","要从旧档恢复背包、潜影盒或抽屉装备属性，请勾选此项。发现候选槽位后可先预览。"));
       privateBox.append(node("p","默认报告隐藏角色、名称原文和坐标。启用明细后请勿公开文件。"));
       worldBox.append(node("p","请核对这两个世界是否来自同一快照。即使种子相同，也可能是不同世界。"),
         pair,details,privateBox);
@@ -382,6 +382,8 @@ function rescueBox(view, files) {
     sharpness:"锋利",protection:"保护",power:"力量",mending:"经验修补"};
   const label=row=>{
     const [x,y,z,slot]=row.slot;
+    if (row.drawer || row.target==="drawer")
+      return "四格抽屉 ("+[x,y,z].join(", ")+") · 格号 "+slot+" · "+row.id;
     const host=hosts[row.chest] || row.chest;
     const color=colors[row.id.slice(10).replace(/_shulker_box$/,"")];
     const item=row.id==="travelersbackpack:standard"?"旅行背包":
@@ -395,18 +397,22 @@ function rescueBox(view, files) {
     else {
       const ok=copy.aligned===copy.count;
       box.append(node("h3","旧档与新副本 · 自动复查"),
-        numbers([["所选主仓相符",copy.aligned+" / "+copy.count,!ok],
+        numbers([[copy.drawerCount?"所选槽位相符":"所选主仓相符",copy.aligned+" / "+copy.count,!ok],
+                 ...(copy.drawerCount?[["抽屉装备相符",copy.drawerAligned+" / "+copy.drawerCount,
+                    copy.drawerAligned!==copy.drawerCount]]:[]),
                  ["全部已查主仓相符",copy.inner.aligned],["主仓有差异",copy.inner.changed,true],
                  ["主仓未核实",copy.inner.unknown,true],["旧字段残留",copy.legacy,true]]));
-      if (!ok) box.append(node("p","仍有所选主仓未核实或存在差异，请保留备份并查看复查报告。","notice"));
-      box.append(node("p","这里仅统计主仓字段。外层差异和其他未验证范围请查看复查报告。"),
+      if (!ok) box.append(node("p","仍有所选槽位未核实或存在差异，请保留备份并查看复查报告。","notice"));
+      box.append(node("p","抽屉装备属性与容器主仓分别统计。外层差异和其他未验证范围请查看复查报告。"),
         links(files,"rechecked"));
     }
     box.append(node("p","请用副本的另一份拷贝进入隔离实例，试取、放回、保存并重启核对。请勿覆盖原存档。","notice"));
     return box;
   }
   box.append(node("h2",preview?"核对将要恢复的物品":"从旧档恢复指定容器"),
-    node("p","关闭游戏与同步程序。仅尝试恢复基础旅行背包和原版潜影盒（含染色款）。已有新库存、未知物品或额外字段会阻止整批操作。"));
+    node("p","关闭游戏与同步程序。支持基础旅行背包、原版潜影盒及 Extended Drawers 四格抽屉的部分装备属性。已有目标数据或不支持的布局会阻止整批操作。"));
+  if (view.choices.some(row=>row.drawer))
+    box.append(node("p","抽屉格号从 0 开始。只补回原位装备属性，数量不变。请确认装备没有被更换、使用、修理或洗去附魔。","notice"));
   if (view.error) box.append(node("p",view.error,"notice lost"));
   const choose=()=>{
     const list=node("div",undefined,"offers");
@@ -414,7 +420,7 @@ function rescueBox(view, files) {
       const check=node("input"), field=node("label");
       check.type="checkbox";
       check.checked=!!preview?.indexes.includes(index);
-      field.append(check,label(row)+(row.legacy?"　仅见旧字段":"　主仓未读出"));
+      field.append(check,label(row)+(row.drawer?"　装备属性缺失":row.legacy?"　仅见旧字段":"　主仓未读出"));
       list.append(field);
       return check;
     });
@@ -439,7 +445,9 @@ function rescueBox(view, files) {
   for (const row of preview.changes) {
     const card=node("article");
     card.append(node("b",label(row)));
-    for (const {slot,item} of row.contents) {
+    const drawer=row.target==="drawer";
+    const contents=drawer ? [{item:{id:row.id,count:row.amount,components:row.components}}] : row.contents;
+    for (const {slot,item} of contents) {
       const parts=[item.id+" × "+item.count], c=item.components;
       if (c) {
         if ("minecraft:custom_name" in c) {
@@ -451,11 +459,11 @@ function rescueBox(view, files) {
         for (const [id,lvl] of Object.entries(c["minecraft:enchantments"].levels))
           parts.push((enchants[id.slice(10)] || id)+" "+lvl);
       }
-      card.append(line("内槽 "+slot,parts.join(" · ")));
+      card.append(line(drawer?"恢复属性":"内槽 "+slot,parts.join(" · ")));
     }
     list.append(card);
   }
-  const confirm=option("confirmRescue","我已核对两份存档来自同一世界，所选物品未取走、未转存",false);
+  const confirm=option("confirmRescue","我已核对两份存档来自同一世界，所选物品未取走、未转存，装备未替换或改动",false);
   const edit=node("button","重新选择槽位"), apply=node("button","生成副本并复查","primary");
   const actions=node("div",undefined,"actions");
   edit.onclick=()=>{body.remove();choose();};
@@ -581,6 +589,8 @@ function done(result, files) {
       }
       if (w.gaps.some(x=>Object.keys(x).length)) box.append(node("p","有未覆盖范围，请查看报告底部的读取明细。","notice"));
     box.append(node("p","计数单位为槽位或整组记录。相符项不能证明整个存档安全。"),links(files,"world"));
+    if (!result.rescue && w.mode!=="local" && w.quantityBalance.summary?.attributes)
+      box.append(node("p","若 Extended Drawers 装备数量没变但属性消失，可勾选「显示本机明细」重新体检，检查候选格。"));
     if (!result.rescue && (w.innerRisk.unread || w.legacyConflicts))
       box.append(node("p",w.mode==="local"?"当前未找到符合恢复范围的外槽。请在独立副本人工检查。":"如需尝试恢复指定槽位，请重新体检并勾选「显示本机明细」。"));
     area.append(box);

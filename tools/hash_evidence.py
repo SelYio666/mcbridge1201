@@ -588,6 +588,8 @@ FILES = [
     "tools/test_desk_rescue.py",
     "tools/migration/shutdown.py",
     "tools/test_shutdown.py",
+    "tools/migration/drawers.py",
+    "tools/test_drawers.py",
     "tools/test_desk.py",
     "tools/migration/releases.py",
     "tools/migration/collect.py",

@@ -1,4 +1,4 @@
-"""Experimental copy-only recovery of selected nested stacks."""
+"""Copy-only recovery of selected nested stacks or quad drawer equipment attributes."""
 import argparse
 import json
 import sys
@@ -19,9 +19,9 @@ def main():
     parser = argparse.ArgumentParser(description="仅处理同一世界的两个离线备份。默认只预览。")
     parser.add_argument("old", help="1.20.1 旧档目录")
     parser.add_argument("upgraded", help="1.21.1 升级档目录")
-    parser.add_argument("--slot", action="append", required=True, type=slot, help="X,Y,Z,外槽号，可重复")
+    parser.add_argument("--slot", action="append", required=True, type=slot, help="X,Y,Z,外槽号或四格抽屉格号，可重复")
     parser.add_argument("--output", help="全新工作目录，成功后副本在 ready 下")
-    parser.add_argument("--confirm", help="核对物品未被移动、取走后填写预览 pin")
+    parser.add_argument("--confirm", help="核对物品未被移动、取走、替换或修改后填写预览 pin")
     args = parser.parse_args()
     try:
         result = recover(args.old, args.upgraded, args.slot, args.output, args.confirm)

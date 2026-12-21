@@ -4,7 +4,7 @@ import hashlib
 import struct
 import zlib
 
-from . import files, nbt, regions, snapshot
+from . import drawers, files, nbt, regions, snapshot
 from .audit import block_state
 from .recovery_items import require, restore, schema
 from .world import CONTAINERS
@@ -24,7 +24,7 @@ class Tracked(nbt.Decoder):
     def node(self, tag, depth):
         start = self.pos
         value = super().node(tag, depth)
-        if tag == 10 and "Slot" in value:
+        if tag == 10 and ("Slot" in value or "item" in value):
             self.spans[id(value)] = start, self.pos
         return value
 
@@ -32,8 +32,11 @@ class Tracked(nbt.Decoder):
 def locate(chunk, selection):
     x, y, z, slot = selection
     matches = [b for b in chunk["block_entities"] if (b["x"], b["y"], b["z"]) == (x, y, z)]
-    require(len(matches) == 1, "找不到唯一箱子")
+    require(len(matches) == 1, "找不到唯一容器")
     block = matches[0]
+    if block["id"] == drawers.ENTITY:
+        obj, layout = drawers.locate(block, block_state(chunk, (x, y, z)), slot)
+        return drawers.ENTITY, obj, layout
     schema(block, x=3, y=3, z=3, id=8, Items=9, keepPacked=1)
     name = block["id"]
     require(name in CHESTS and not block["keepPacked"] and block_state(chunk, (x, y, z)) == name,
@@ -45,7 +48,7 @@ def locate(chunk, selection):
                 "箱子槽位异常")
         by_slot[item["Slot"]] = item
     require(slot in by_slot, "目标槽位没有外层物品")
-    return name, by_slot[slot]
+    return name, by_slot[slot], None
 
 
 def chunk_at(data, location, version, cx, cz):
@@ -64,13 +67,20 @@ def patch(old, new, selections, observed):
     before, after = old[1], new[1]
     edits, rows = [], []
     for sel in selections:
-        left, source = locate(before, sel)
-        right, target = locate(after, sel)
-        require(left == right, "箱子类型改变")
+        left, source, prior = locate(before, sel)
+        right, target, current = locate(after, sel)
+        require(left == right, "容器类型改变")
+        require(prior == current, "四格抽屉物品标识或数量改变，拒绝恢复")
         if observed is not None:
-            require(observed.get(sel) == [nbt.digest(source), nbt.digest(target)],
+            signatures = ([drawers.fingerprint(source, prior, sel[3], 3465),
+                           drawers.fingerprint(target, current, sel[3], 3955)]
+                          if prior is not None else [nbt.digest(source), nbt.digest(target)])
+            require(observed.get(sel) == signatures,
                     "所选槽位在体检后发生变化，请重新体检")
-        replacement, detail = restore(source, target)
+        if prior is not None:
+            replacement, detail = drawers.restore(source, target, prior[sel[3]][1])
+        else:
+            replacement, detail = restore(source, target)
         edits.append((*new[0].spans[id(target)], replacement))
         rows.append({"slot": list(sel), "chest": left, **detail})
     raw = new[0].raw
@@ -134,7 +144,7 @@ def prepare(roots, inventories, groups, observed):
             decoder, checked = chunk_at(new, b[index], 3955, cx, cz)
             require(decoder.raw == raw, "区块回读失败")
             for sel, (_, _, expected) in zip(selections, edits):
-                _, item = locate(checked, sel)
+                _, item, _ = locate(checked, sel)
                 first, last = decoder.spans[id(item)]
                 require(raw[first:last] == expected, "写入槽位复核失败")
             details.extend(rows)

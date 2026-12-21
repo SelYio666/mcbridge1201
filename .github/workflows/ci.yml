@@ -56,6 +56,9 @@ jobs:
       - name: Check shutdown evidence, privacy and directory change refusals
         run: python -B tools/test_shutdown.py
 
+      - name: Check quad drawer attribute recovery and refusal cases
+        run: python -B tools/test_drawers.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 
