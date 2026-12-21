@@ -149,8 +149,9 @@ class InventorySignatureTest(unittest.TestCase):
             self._inventory(("t1", 7), ("t1", 8))
 
     def test_matching_signatures_not_refused(self):
-        (tree, stamps), sig = self._inventory(("t1", 7), ("t1", 7))
-        self.assertEqual(sig.call_count, 2)
+        reads = 3 if files.WINDOWS else 2
+        (tree, stamps), sig = self._inventory(*[("t1", 7)] * reads)
+        self.assertEqual(sig.call_count, reads)
         self.assertEqual(set(stamps), {"."})
 
     def test_directory_change_reasons(self):

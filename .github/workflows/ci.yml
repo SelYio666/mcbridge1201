@@ -62,6 +62,9 @@ jobs:
       - name: Check transfer warnings before restoring inventories
         run: python -B tools/test_transfers.py
 
+      - name: Check directory membership and file identity during inventory
+        run: python -B tools/test_directories.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 

@@ -4,7 +4,7 @@ import os
 import re
 import struct
 
-from .files import Refused, directory, inspect, reader, signature
+from .files import Refused, check_listing, directory, inspect, reader, signature
 from .nbt import Decoder, Unknown, inflate
 
 SECTOR = 4096
@@ -21,8 +21,7 @@ def children(folder):
         raise Refused("不接受嵌套挂载点")
     start = signature(inspect(root))
     names = sorted(root.iterdir(), key=lambda p: p.name)
-    if start != signature(inspect(root)):
-        raise Refused("清点时目录发生变化")
+    check_listing(root, start, names)
     return names
 
 

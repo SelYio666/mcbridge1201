@@ -592,6 +592,7 @@ FILES = [
     "tools/test_drawers.py",
     "tools/migration/transfers.py",
     "tools/test_transfers.py",
+    "tools/test_directories.py",
     "tools/test_desk.py",
     "tools/migration/releases.py",
     "tools/migration/collect.py",

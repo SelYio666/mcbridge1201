@@ -7,6 +7,8 @@ from pathlib import Path
 import stat
 import tempfile
 
+WINDOWS = os.name == "nt"
+
 
 class Refused(ValueError):
     """The source, working area or observed data did not meet the copy contract."""
@@ -67,11 +69,15 @@ def signature(info):
     # a change time, and only stat(path) infers the executable bit from a suffix.
     mode = info.st_mode
     changed = info.st_ctime_ns
-    if os.name == "nt":
+    size = info.st_size
+    if WINDOWS:
         mode &= ~0o111
         changed = getattr(info, "st_birthtime_ns", info.st_ctime_ns)
-    return (info.st_dev, info.st_ino, mode, info.st_nlink,
-            info.st_size, info.st_mtime_ns, changed)
+        # Windows directory index sizes can vary without a membership change.
+        # Validate names explicitly in check_listing, including case-only renames.
+        if stat.S_ISDIR(mode):
+            size = None
+    return (info.st_dev, info.st_ino, mode, info.st_nlink, size, info.st_mtime_ns, changed)
 
 
 def check_directory(before, after):
@@ -81,6 +87,15 @@ def check_directory(before, after):
                   "创建时间" if os.name == "nt" else "状态变化时间")
         changes = "、".join(k for k, a, b in zip(fields, before, after) if a != b)
         raise Refused(f"清点期间目录发生变化（{changes}）。请暂停游戏和同步后重新检查。")
+
+
+def check_listing(folder, before, entries):
+    check_directory(before, signature(inspect(folder)))
+    if WINDOWS:
+        # Compare exact strings: WindowsPath equality folds case.
+        if sorted(child.name for child in folder.iterdir()) != [p.name for p in entries]:
+            raise Refused("清点期间目录子项发生变化。请暂停游戏和同步后重新检查。")
+        check_directory(before, signature(inspect(folder)))
 
 
 def lock(stream):
@@ -137,8 +152,9 @@ def inventory(root):
         info = inspect(folder)
         if not stat.S_ISDIR(info.st_mode) or info.st_dev != device:
             raise Refused(f"目录或卷发生变化 {folder}")
-        stamps[folder.relative_to(root).as_posix()] = signature(info)
-        for child in sorted(folder.iterdir(), key=lambda p: p.name):
+        start = stamps[folder.relative_to(root).as_posix()] = signature(info)
+        entries = sorted(folder.iterdir(), key=lambda p: p.name)
+        for child in entries:
             meta = inspect(child)
             rel = child.relative_to(root).as_posix()
             if meta.st_dev != device:
@@ -151,7 +167,12 @@ def inventory(root):
             else:
                 stamps[rel] = signature(meta)
                 tree["files"][rel] = transfer(child)
-        check_directory(stamps[folder.relative_to(root).as_posix()], signature(inspect(folder)))
+        check_listing(folder, start, entries)
+        if WINDOWS and entries:
+            for child in entries:
+                if signature(inspect(child)) != stamps[child.relative_to(root).as_posix()]:
+                    raise Refused("清点期间目录子项的标识或属性发生变化。请暂停游戏和同步后重新检查。")
+            check_directory(start, signature(inspect(folder)))
 
     visit(root)
     return tree, stamps
