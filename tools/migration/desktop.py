@@ -195,7 +195,7 @@ def run(plan, data, progress):
             result = preflight.scan(source / data["source"], target / plan["target"]["mods"], progress,
                                     local=data.get("preflightLocal") is True)
             preview = preflight.redact(result)
-            report["preflight"] = {k: preview[k] for k in ("totals", "incomplete", "target", "inner")}
+            report["preflight"] = {k: preview[k] for k in ("totals", "incomplete", "target", "inner", "furnaces")}
             documents["preflight.html"] = preflight.html(preview)
             documents["preflight.json"] = as_json(preview)
             if result.get("mode") == "local":

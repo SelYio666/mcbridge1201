@@ -3,6 +3,31 @@ from .world import slots
 
 ID = "techreborn:electric_furnace"
 
+ADVICE = {
+    "stacked": "输入槽堆叠。请在旧版副本停止上料，等出料完成或取回原料，核对下游库存后再升级。",
+    "single": "输入槽有一件物品。请在旧版副本停止上料，核对加工状态和出料。",
+    "other": "输入槽未见物品，其他槽仍有库存。请核对出料和剩余物品。",
+    "empty": "三槽未见物品。请核对储能和上下游容器。",
+    "unknown": "电炉布局或数据未核实。请在旧版副本停止上料，手动核对槽位和储能。",
+}
+
+
+def input_state(energy, items):
+    """A slot observation cannot establish whether the machine is currently running."""
+    if energy is None or items is None:
+        return "unknown"
+    for item in items:
+        if item["slot"] == 0:
+            return "stacked" if item["count"] > 1 else "single"
+    return "other" if items else "empty"
+
+
+def summary(audit):
+    counts = dict.fromkeys(ADVICE, 0)
+    for key, energy in audit.power.items():
+        counts[input_state(energy, audit.groups[key][1])] += 1
+    return counts
+
 
 def layout(ok):
     if not ok:

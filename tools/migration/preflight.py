@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from html import escape
 
-from . import files, instance, locations, mods, nested
+from . import electric, files, instance, locations, mods, nested
 from .audit import Audit
 from .difference import GAPS
 from .world import IDENTIFIER
@@ -114,6 +114,7 @@ def scan(world, target, progress=lambda _: None, *, local=False):
     gaps = audit.gaps()
     incomplete = bool(gaps or blind or invalid or not declarations or info["unreadable"])
     report = {"schema": "mcbridge.preflight/1", "sourceVersion": "1.20.1", "targetVersion": instance.GAME,
+            "furnaces": electric.summary(audit),
             "target": info, "gaps": gaps, "invalidIds": invalid, "blindStacks": blind, "inner": inner,
             "totals": {k: totals[k] for k in STATUS}, "rows": rows, "incomplete": incomplete,
             "worldRetention": None, "limits": ["namespace_heuristic", "direct_slots_and_block_entities",
@@ -126,7 +127,20 @@ def scan(world, target, progress=lambda _: None, *, local=False):
 
 def redact(report):
     return {k: report[k] for k in ("schema", "sourceVersion", "targetVersion", "target", "gaps", "invalidIds",
-                                    "blindStacks", "inner", "totals", "rows", "incomplete", "worldRetention", "limits")}
+                                    "blindStacks", "inner", "totals", "rows", "incomplete", "worldRetention", "limits",
+                                    "furnaces")}
+
+
+def furnace_html(counts):
+    if not any(counts.values()):
+        return ""
+    warning = ("请在旧版副本停止上料，等出料完成或取回原料，核对上下游库存后再升级。"
+               if counts["stacked"] or counts["single"] else "")
+    return (f'<h2>电炉升级前检查</h2><aside>输入槽堆叠 <strong>{counts["stacked"]}</strong> 台，'
+            f'单件输入 {counts["single"]} 台，只有其他槽有物品 {counts["other"]} 台，'
+            f'三槽未见物品 {counts["empty"]} 台，未核实 {counts["unknown"]} 台。{warning}'
+            '请手动检查未核实的设备。同名模组仍可能读取异常，不能从槽位判断是否正在加工或会损失多少。'
+            '本机处理清单可查看位置、物品和储能。</aside>')
 
 
 def html(report):
@@ -137,6 +151,7 @@ def html(report):
                "此报告列出命名空间，隐藏具体物品名、路径和坐标。")
     t, info = report["totals"], report["target"]
     title = ("暂停升级，先核对缺口" if t["absent"] else
+             "暂停升级，先检查电炉输入槽" if report["furnaces"]["stacked"] else
              "有未核实的记录，请先复查" if report["incomplete"] or any(t[k] for k in STATUS if k != "direct")
              else "当前范围未见同名缺口，仍需副本验证")
     rows = []
@@ -171,6 +186,7 @@ article h3,article p{{margin:6px 0}}article small{{color:#91400e}}.stack{{border
 {"<p><strong>"+privacy+"</strong></p>" if private else ""}
 <h1>{title}</h1><aside>未找到同名 ID 的命名空间 <strong>{t["absent"]}</strong> 个，另有 {t["alias"]+t["nested"]+t["review"]} 个需复查。{warning}
 注册名前缀可能与模组 ID 不同。缺口不等于损失，同名也不保证可用。</aside>
+{furnace_html(report["furnaces"])}
 <p>目标目录共 {info["files"]} 个 JAR，跳过仅限服务端的文件 {info["serverOnly"]} 个，描述未读全 {info["unreadable"]} 个。
 仅核对所选目录。替换文件或生成新草稿后，请重新扫描。</p>
 <p>读取内层主仓 <b>{inner["read"]}</b> 个，共 <b>{inner["stacks"]}</b> 堆物品（含原版），其中无物品记录的主仓 {inner["empty"]} 个。

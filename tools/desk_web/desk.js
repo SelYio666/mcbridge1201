@@ -532,12 +532,19 @@ function done(result, files) {
     box.append(bar);area.append(box);
   }
   if (result.preflight) {
-    const w=result.preflight,t=w.totals,box=node("section",undefined,"sheet");
+    const w=result.preflight,t=w.totals,f=w.furnaces,box=node("section",undefined,"sheet");
     const message = t.absent ? "暂停升级。先核对缺少同名声明的命名空间和旧档中的物品。"
+      : f?.stacked ? "暂停升级，先检查电炉输入槽。"
       : w.incomplete || t.alias+t.nested+t.review ? "有未核实的记录，请先查阅报告。" : "已读范围未见同名缺口，仍需在副本中验证。";
     box.append(node("h2","升级前预警"),node("p",message,"notice"),
       numbers([["未见同名 ID",t.absent,true],["待核对",t.alias+t.nested+t.review,true],["有同名声明",t.direct]]),
       node("p","按命名空间计数，不能推算物品损失。仅覆盖所选目录，更换目标文件后请重查。"));
+    if (f && Object.values(f).some(Boolean)) {
+      box.append(node("h3","电炉升级前检查"),
+        numbers([["输入槽堆叠",f.stacked,true],["单件输入",f.single],["仅其他槽有物品",f.other],
+          ["三槽未见物品",f.empty],["未核实",f.unknown,true]]),
+        node("p","先在旧版副本停止上料，核对出料、上下游库存和储能。槽位记录不能证明机器正在加工。"));
+    }
     if (w.inner.read || w.inner.unresolved) {
       box.append(node("h3","背包与潜影盒等内部存储"),
         numbers([["已读主仓",w.inner.read],["内层物品堆",w.inner.stacks],["未核实",w.inner.unresolved,true]]),
