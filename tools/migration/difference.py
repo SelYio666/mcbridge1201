@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-from . import furnace_line
+from . import furnace_line, kiln
 from .nested import MESSAGES
 from .loot import LABELS as LOOT_LABELS
 
@@ -211,6 +211,21 @@ def line_html(rows):
             '取放、分流和配方变化都可能影响结果。差值不能证明损失，布局匹配也不能证明机器能运行。</p></section>')
 
 
+def kiln_html(report):
+    rows = report.get("kilns", {}).get("rows", [])
+    if not rows:
+        return ""
+    entries = []
+    for row in rows:
+        where = f' · {row["dimension"]} {row["position"]}' if "position" in row else ""
+        result = "未核实" if row["delta"] is None else f'沙与玻璃合计变化 {row["delta"]:+d}'
+        entries.append(f'<li>{h(row["ref"])}{h(where)} · {h(result)}<br>'
+                       f'来源　{h(kiln.describe(row["before"]))}<br>目标　{h(kiln.describe(row["after"]))}</li>')
+    return ('<section class="balance"><h2>Emi’s Kiln 窑炉</h2><ul>' + "".join(entries) +
+            '</ul><p>假设一份沙烧成一块玻璃，仅合计炉内沙和玻璃。煤单列。出入料也会改变合计，'
+            '减少不能证明丢失，持平也不能证明恢复。请与首次升级前的备份核对。</p></section>')
+
+
 def furnace_html(report):
     rows = report.get("electricFurnaces", {}).get("rows", [])
     if not rows:
@@ -365,6 +380,7 @@ def html(report):
 <body><main><header><b>MCBridge</b><span>{mode}</span></header>
 <h1>存档中哪些物品变了？</h1>
 {warning}
+{kiln_html(report)}
 {furnace_html(report)}
 {moves_html(report.get("possibleMoves"))}
 {balance_html(report.get("quantityBalance"))}

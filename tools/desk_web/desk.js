@@ -534,12 +534,19 @@ function done(result, files) {
   if (result.preflight) {
     const w=result.preflight,t=w.totals,f=w.furnaces,lines=w.furnaceLines,box=node("section",undefined,"sheet");
     const message = t.absent ? "暂停升级。先核对缺少同名声明的命名空间和旧档中的物品。"
+      : w.kilns?.observed ? "暂停升级，先核对窑炉和目标文件。"
       : f?.stacked ? "暂停升级，先检查电炉输入槽。"
       : lines?.upperLoaded || lines?.lowerLoaded || lines?.unverified ? "暂停升级，先检查电炉附近的漏斗。"
       : w.incomplete || t.alias+t.nested+t.review ? "有未核实的记录，请先查阅报告。" : "已读范围未见同名缺口，仍需在副本中验证。";
     box.append(node("h2","升级前预警"),node("p",message,"notice"),
       numbers([["未见同名 ID",t.absent,true],["待核对",t.alias+t.nested+t.review,true],["有同名声明",t.direct]]),
       node("p","按命名空间计数，不能推算物品损失。仅覆盖所选目录，更换目标文件后请重查。"));
+    if (w.kilns?.observed) {
+      const k = w.kilns;
+      box.append(node("h3","Emi’s Kiln 窑炉"),
+        numbers([["窑炉",k.observed],["输入槽有沙",k.loaded,true],["未核实",k.unverified,true]]),
+        node("p",k.advice,"notice"));
+    }
     if (f && Object.values(f).some(Boolean)) {
       box.append(node("h3","电炉升级前检查"),
         numbers([["输入槽堆叠",f.stacked,true],["单件输入",f.single],["仅其他槽有物品",f.other],
@@ -571,6 +578,11 @@ function done(result, files) {
     box.append(node("h2",result.rescue?.copy?"原始体检 · 恢复前":"存档物品差异"),node("p",w.mode==="local"?"本机明细含位置和名称，请勿公开。":"脱敏版，按原位置和槽位比较。"));
     const missing = w.missingSlots.total - w.missingSlots.possibleMoves;
     const energy = w.furnaceEnergy;
+    const k = w.kilns;
+    if (k && Object.values(k).some(Boolean))
+      box.append(node("h3","Emi’s Kiln 窑炉"),
+        numbers([["合计减少",k.fewer,true],["持平",k.same],["增加",k.more],["未核实",k.unverified,true]]),
+        node("p","按台统计炉内沙和玻璃合计的变化。煤单列。请与首次升级前的备份核对，持平不能证明恢复。"));
     const lines = w.furnaceLines;
     if (lines?.observed)
       box.append(node("h3","电炉产线核对"),

@@ -1,7 +1,7 @@
 """Pair directly observable inventories by identity and location, never by item name alone."""
 from collections import Counter
 
-from . import electric, furnace_line, loot
+from . import electric, furnace_line, kiln, loot
 
 from .attributes import risks
 from .audit import Audit
@@ -225,12 +225,15 @@ def compare(source, target, *, placeholders=(), local=False):
     rows = []
     moves = MoveIndex()
     furnaces = []
+    kilns = []
     counts = Counter()
     coverage = {name: {"observed": 0, "checked": 0} for name in
                 ("container", "Inventory", "EnderItems", "sourceStacks")}
     for index, key in enumerate(sorted(old.groups.keys() | new.groups.keys()), 1):
         group = key[0]
         reference = f"G{index:04d}"
+        if key in old.kilns or key in new.kilns:
+            kilns.append(kiln.compare(key, reference, old, new, known_seeds, local))
         if key in old.power or key in new.power:
             furnaces.append(electric.compare(key, reference, old, new, known_seeds, local))
             if key in old.lines or key in new.lines:
@@ -311,6 +314,9 @@ def compare(source, target, *, placeholders=(), local=False):
             "possibleMoves": candidates, "missingSlots": missing,
             "quantityBalance": moves.balance(local, known_seeds),
             "lootTables": loot.summary(rows),
+            "kilns": {"rows": kilns, "summary": {
+                state: sum(row["status"] == state for row in kilns)
+                for state in ("fewer", "same", "more", "unverified")}},
             "furnaceLines": {"observed": len(deltas), "unverified": deltas.count(None),
                              "decreased": sum(d is not None and d < 0 for d in deltas),
                              "increased": sum(d is not None and d > 0 for d in deltas),

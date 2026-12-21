@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from html import escape
 
-from . import electric, files, furnace_line, instance, locations, mods, nested
+from . import electric, files, furnace_line, instance, kiln, locations, mods, nested
 from .audit import Audit
 from .difference import GAPS
 from .world import IDENTIFIER
@@ -18,7 +18,7 @@ NOTES = {
 }
 
 
-def providers(folder, progress):
+def providers(folder, progress, *, kiln_files=None):
     paths = instance.inputs(folder)
     budget = [instance.LIMIT, 2048]
     found = defaultdict(set)
@@ -26,13 +26,16 @@ def providers(folder, progress):
     for i, path in enumerate(paths, 1):
         if i == 1 or i % 20 == 0:
             progress(f"读取目标模组及内嵌组件　{i} / {len(paths)}")
-        _, parts, issue = instance.inspect_jar(path, budget)
+        entry, parts, issue = instance.inspect_jar(path, budget)
         if issue == "server":
             skipped += 1
             continue
         if issue:
             unreadable += 1
         for part in parts:
+            if kiln_files is not None and (part["id"] == "emis_kiln" or "emis_kiln" in part["aliases"]):
+                external = part["id"] == "emis_kiln" and not part["depth"] and not issue
+                kiln_files.append(entry["sha512"] if external else None)
             requirements = [value for kind, key, value in part["rules"]
                             if kind == "depends" and key == "minecraft"]
             match = any(mods.matches(rule, instance.GAME) == "match" for rule in requirements)
@@ -61,7 +64,8 @@ def scan(world, target, progress=lambda _: None, *, local=False):
     audit = Audit(world, set(), keep_positions=local is True)
     if audit.version != 3465:
         raise files.Refused("升级前预警仅支持 1.20.1 来源世界和 1.21.1 Fabric 目标")
-    declarations, info = providers(target, progress)
+    kiln_files = []
+    declarations, info = providers(target, progress, kiln_files=kiln_files)
     counts = defaultdict(Counter)
     inner = {"read": 0, "stacks": 0, "unresolved": 0, "empty": 0}
     blind = invalid = 0
@@ -115,6 +119,7 @@ def scan(world, target, progress=lambda _: None, *, local=False):
     incomplete = bool(gaps or blind or invalid or not declarations or info["unreadable"])
     report = {"schema": "mcbridge.preflight/1", "sourceVersion": "1.20.1", "targetVersion": instance.GAME,
             "furnaces": electric.summary(audit), "furnaceLines": furnace_line.summary(audit.lines),
+            "kilns": kiln.summary(audit.kilns, kiln_files, info["unreadable"]),
             "target": info, "gaps": gaps, "invalidIds": invalid, "blindStacks": blind, "inner": inner,
             "totals": {k: totals[k] for k in STATUS}, "rows": rows, "incomplete": incomplete,
             "worldRetention": None, "limits": ["namespace_heuristic", "direct_slots_and_block_entities",
@@ -128,7 +133,7 @@ def scan(world, target, progress=lambda _: None, *, local=False):
 def redact(report):
     return {k: report[k] for k in ("schema", "sourceVersion", "targetVersion", "target", "gaps", "invalidIds",
                                     "blindStacks", "inner", "totals", "rows", "incomplete", "worldRetention", "limits",
-                                    "furnaces", "furnaceLines")}
+                                    "furnaces", "furnaceLines", "kilns")}
 
 
 def line_html(counts):
@@ -138,6 +143,13 @@ def line_html(counts):
             f'上漏斗有物品 {counts["upperLoaded"]} 台，下漏斗有物品 {counts["lowerLoaded"]} 台，'
             f'连接或物料未核实 {counts["unverified"]} 台。各项可能重叠。'
             '请先在旧版副本停止上料，核对漏斗朝向、进出料设置和收集木桶。炉内空槽不代表产线已清空。</aside>')
+
+
+def kiln_html(counts):
+    if not counts.get("observed"):
+        return ""
+    return (f'<h2>Emi’s Kiln 窑炉</h2><p>共 {counts["observed"]} 台，输入槽有沙 {counts["loaded"]} 台，'
+            f'未核实 {counts["unverified"]} 台。</p><p>{escape(counts["advice"])}</p>')
 
 
 def furnace_html(counts):
@@ -160,6 +172,7 @@ def html(report):
                "此报告列出命名空间，隐藏具体物品名、路径和坐标。")
     t, info = report["totals"], report["target"]
     title = ("暂停升级，先核对缺口" if t["absent"] else
+             "暂停升级，先核对窑炉和目标文件" if report.get("kilns", {}).get("observed") else
              "暂停升级，先检查电炉输入槽" if report["furnaces"]["stacked"] else
              "暂停升级，先检查电炉附近的漏斗" if any(report["furnaceLines"][key]
                                                   for key in ("upperLoaded", "lowerLoaded", "unverified")) else
@@ -197,6 +210,7 @@ article h3,article p{{margin:6px 0}}article small{{color:#91400e}}.stack{{border
 {"<p><strong>"+privacy+"</strong></p>" if private else ""}
 <h1>{title}</h1><aside>未找到同名 ID 的命名空间 <strong>{t["absent"]}</strong> 个，另有 {t["alias"]+t["nested"]+t["review"]} 个需复查。{warning}
 注册名前缀可能与模组 ID 不同。缺口不等于损失，同名也不保证可用。</aside>
+{kiln_html(report.get("kilns", {}))}
 {furnace_html(report["furnaces"])}
 {line_html(report["furnaceLines"])}
 <p>目标目录共 {info["files"]} 个 JAR，跳过仅限服务端的文件 {info["serverOnly"]} 个，描述未读全 {info["unreadable"]} 个。

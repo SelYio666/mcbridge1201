@@ -1,7 +1,7 @@
 """Opt-in source positions for the preflight report. Never serialize raw NBT or filenames."""
 from html import escape
 
-from . import electric, furnace_line
+from . import electric, furnace_line, kiln
 from .nested import MESSAGES, walk
 from .world import IDENTIFIER
 
@@ -95,6 +95,10 @@ def collect(audit, declarations):
         urgent = holder == "absent" or any(
             s["status"] == "absent" or any(c["status"] == "absent" for c in s.get("inner", {}).get("rows", ()))
             for s in found)
+        if key in audit.kilns:
+            value = record["kiln"] = audit.kilns[key]
+            record["action"] = kiln.ADVICE + action
+            urgent = urgent or value is None or value["sand"] > 0
         if key in audit.power:
             energy = audit.power[key]
             state = electric.input_state(energy, items)
@@ -168,6 +172,8 @@ def render(records, status):
             x, y, z = record["position"]
             title = f'{record["dimension"]}　X {x}　Y {y}　Z {z}'
             source = f'{record["holder"]} · {labels[record["holderStatus"]]}'
+            if "kiln" in record:
+                source += " · " + kiln.describe(record["kiln"])
             if "furnace" in record:
                 energy = record["furnace"]["energy"]
                 source += f" · 储能 {energy}" if energy is not None else " · 储能未核实"

@@ -196,7 +196,7 @@ def run(plan, data, progress):
                                     local=data.get("preflightLocal") is True)
             preview = preflight.redact(result)
             report["preflight"] = {k: preview[k] for k in ("totals", "incomplete", "target", "inner",
-                                                          "furnaces", "furnaceLines")}
+                                                          "furnaces", "furnaceLines", "kilns")}
             documents["preflight.html"] = preflight.html(preview)
             documents["preflight.json"] = as_json(preview)
             if result.get("mode") == "local":
@@ -229,6 +229,7 @@ def run(plan, data, progress):
                                "possibleMoveCount": len(diff["possibleMoves"]),
                                "furnaceEnergy": diff["electricFurnaces"]["summary"],
                                "furnaceLines": diff["furnaceLines"],
+                               "kilns": diff["kilns"]["summary"],
                                "lootTables": {k: v for k, v in diff["lootTables"].items() if k != "references"},
                                "quantityBalance": {k: v for k, v in diff["quantityBalance"].items() if k != "rows"},
                                "gaps": [diff[k]["gaps"] for k in ("source", "target")]}

@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 import struct
 
 from .attributes import attributes, risks
-from . import drawers, electric, furnace_line
+from . import drawers, electric, furnace_line, kiln
 from .nested import attach
 from .loot import reference
 from .world import scan_world, slots
@@ -75,6 +75,7 @@ class Audit:
         self.targets = defaultdict(list)
         self.states = {}
         self.extra = {}
+        self.kilns = {}
         self.power = {}
         self.lines = {}
         self.loot = {}
@@ -126,6 +127,15 @@ class Audit:
         name = block["id"]
         key = ("container", dim, pos)
         if name == "minecraft:ender_chest":
+            return
+        if name == kiln.ID:
+            items = self.kilns[key] = None
+            if version == self.version and name not in self.placeholders:
+                try:
+                    items, self.kilns[key] = kiln.read(block, version, palette_entry(chunk, pos), self)
+                except ValueError:
+                    pass
+            self.extra[key] = (name, items)
             return
         if name == electric.ID:
             items = self.power[key] = None
