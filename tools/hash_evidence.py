@@ -573,6 +573,7 @@ FILES = [
     "tools/migration/recovery.py",
     "tools/migration/recovery_items.py",
     "tools/test_rescue.py",
+    "tools/test_recovery_items.py",
     "docs/rescue.md",
     "tools/test_preflight.py",
     "docs/desktop.md",

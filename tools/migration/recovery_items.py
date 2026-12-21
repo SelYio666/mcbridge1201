@@ -4,12 +4,24 @@ import struct
 
 from . import nbt
 from .files import Refused
-from .nested import BAG
+from .nested import BAG, BOXES
 
 BOX = "minecraft:shulker_box"
-MATERIALS = {"minecraft:" + name for name in
-             ("diamond", "emerald", "iron_ingot", "gold_ingot", "stone", "redstone", "coal")}
-LIMITS = {"minecraft:efficiency": 5, "minecraft:unbreaking": 3}
+OUTER_ITEMS = BOXES | {BAG}
+MATERIALS = {"minecraft:" + name for name in (
+    "diamond emerald iron_ingot gold_ingot stone redstone coal copper_ingot oak_log "
+    "cobblestone lapis_lazuli amethyst_shard netherite_ingot quartz wheat"
+).split()}
+COMMON = {"minecraft:unbreaking": 3, "minecraft:mending": 1}
+TOOLS = {**COMMON, "minecraft:efficiency": 5, "minecraft:fortune": 3, "minecraft:silk_touch": 1}
+SWORDS = {**COMMON, "minecraft:sharpness": 5}
+ARMOR = {**COMMON, "minecraft:protection": 4}
+EQUIPMENT = {"minecraft:bow": (384, {**COMMON, "minecraft:power": 5})}
+for material, uses, factor in (("iron", 250, 15), ("diamond", 1561, 33), ("netherite", 2031, 37)):
+    for tool in ("axe", "pickaxe", "hoe", "shovel", "sword"):
+        EQUIPMENT[f"minecraft:{material}_{tool}"] = (uses, SWORDS if tool == "sword" else TOOLS)
+    for piece, base in (("helmet", 11), ("chestplate", 16), ("leggings", 15), ("boots", 13)):
+        EQUIPMENT[f"minecraft:{material}_{piece}"] = (base * factor, ARMOR)
 
 
 def require(condition, message):
@@ -54,26 +66,40 @@ def encode(value):
     return bytes(result) + b"\0"
 
 
-def pickaxe(tag):
-    schema(tag, Damage=3, display=10, Enchantments=9)
-    require(0 <= tag["Damage"] < 1561, "镐损伤越界")
-    schema(tag["display"], Name=8)
-    name = tag["display"]["Name"]
+def plain_name(display):
+    schema(display, Name=8)
+    name = display["Name"]
     require(len(name) <= 512, "名称过长")
     parsed = json.loads(name, object_pairs_hook=lambda pairs: pairs)
     require(isinstance(parsed, str) or (isinstance(parsed, list) and len(parsed) == 1
             and isinstance(parsed[0], tuple) and parsed[0][0] == "text"
             and isinstance(parsed[0][1], str)), "仅支持纯文本名称")
+    return name
+
+
+def equipment(name, tag):
+    optional = {k: t for k, t in (("display", 10), ("RepairCost", 3)) if k in tag}
+    schema(tag, Damage=3, Enchantments=9, **optional)
+    durability, limits = EQUIPMENT[name]
+    require(0 <= tag["Damage"] < durability, "装备损伤越界")
+    result = {"minecraft:damage": tag["Damage"]}
+    if "display" in tag:
+        result["minecraft:custom_name"] = plain_name(tag["display"])
+    if "RepairCost" in tag:
+        require(tag["RepairCost"] > 0, "铁砧修复费用异常")
+        result["minecraft:repair_cost"] = tag["RepairCost"]
     levels = {}
     for enchant in tag["Enchantments"]:
         schema(enchant, id=8, lvl=2)
         key = enchant["id"]
-        require(key not in levels and 1 <= enchant["lvl"] <= LIMITS.get(key, 0),
-                "附魔重复、未知或等级越界")
+        require(key not in levels and 1 <= enchant["lvl"] <= limits.get(key, 0),
+                "附魔重复、不适用或等级越界")
         levels[key] = enchant["lvl"]
     require(levels, "缺少附魔")
-    return {"minecraft:damage": tag["Damage"], "minecraft:custom_name": name,
-            "minecraft:enchantments": {"levels": levels}}
+    require(not {"minecraft:fortune", "minecraft:silk_touch"} <= levels.keys(),
+            "时运与精准采集不能同时恢复")
+    result["minecraft:enchantments"] = {"levels": levels}
+    return result
 
 
 def contents(items, bag):
@@ -85,8 +111,8 @@ def contents(items, bag):
         slot, name, count = entry["Slot"], entry["id"], entry["Count"]
         require(0 <= slot < 27 and slot not in slots, "内槽越界或重复")
         stack = {"id": name, "count": count}
-        if name == "minecraft:diamond_pickaxe" and count == 1 and "tag" in entry:
-            stack["components"] = pickaxe(entry["tag"])
+        if name in EQUIPMENT and count == 1 and "tag" in entry:
+            stack["components"] = equipment(name, entry["tag"])
         elif bag and name == "minecraft:air" and not count and "tag" not in entry:
             stack = {}
         else:
@@ -102,7 +128,7 @@ def restore(old, new):
     legacy = "components" in new
     schema(new, Slot=1, id=8, count=3, **({"components": 10} if legacy else {}))
     name, tag = old["id"], old["tag"]
-    require(name in (BAG, BOX) and name == new["id"] and old["Count"] == new["count"] == 1
+    require(name in OUTER_ITEMS and name == new["id"] and old["Count"] == new["count"] == 1
             and old["Slot"] == new["Slot"], "外层物品、槽位或数量不匹配")
     if legacy:
         require(name == BAG and set(new["components"]) == {"minecraft:custom_data"}

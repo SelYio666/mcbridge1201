@@ -101,6 +101,12 @@ def attributes(stack, version, placeholders):
         if type(values["damage"]) is not int or values["damage"] < 0:
             raise ValueError("invalid_damage")
         handled = {damage}
+        repair = "minecraft:repair_cost" if modern else "RepairCost"
+        if repair in props:
+            if type(props[repair]) is not int or props[repair] < 0:
+                raise ValueError("invalid_repair_cost")
+            extra["anvil:repair_cost"] = custom_field(props, repair)
+            handled.add(repair)
         names = (("minecraft:enchantments", "minecraft:stored_enchantments")
                  if modern else ("Enchantments", "StoredEnchantments"))
         for key, field in zip(names, ("enchants", "stored")):

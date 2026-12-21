@@ -50,6 +50,9 @@ jobs:
       - name: Check desktop recovery consent, copy and recheck
         run: python -B tools/test_desk_rescue.py
 
+      - name: Check colored shulkers, host limits and equipment components
+        run: python -B tools/test_recovery_items.py
+
       - name: Check opt-in Modrinth lookups with offline fixtures
         run: python -B tools/test_releases.py
 

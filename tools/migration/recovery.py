@@ -7,8 +7,12 @@ import zlib
 from . import files, nbt, regions, snapshot
 from .audit import block_state
 from .recovery_items import require, restore, schema
+from .world import CONTAINERS
 
-CHESTS = {"minecraft:chest": 27, "more_chests:iron_chest": 54}
+CHESTS = {name: CONTAINERS[name] for name in (
+    "minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel",
+    "minecraft:dispenser", "minecraft:dropper")}
+CHESTS["more_chests:iron_chest"] = 54
 
 
 class Tracked(nbt.Decoder):

@@ -373,10 +373,19 @@ function rescueBox(view, files) {
   const box=node("section",undefined,"sheet");
   box.id="slotRescue";
   const report=files["world.json"], copy=view.copy, preview=view.preview;
+  const hosts={"minecraft:chest":"普通箱","minecraft:trapped_chest":"陷阱箱","minecraft:barrel":"木桶",
+    "minecraft:dropper":"投掷器","minecraft:dispenser":"发射器","more_chests:iron_chest":"铁箱"};
+  const colors={white:"白色",orange:"橙色",magenta:"品红色",light_blue:"淡蓝色",yellow:"黄色",lime:"黄绿色",
+    pink:"粉红色",gray:"灰色",light_gray:"淡灰色",cyan:"青色",purple:"紫色",blue:"蓝色",brown:"棕色",
+    green:"绿色",red:"红色",black:"黑色"};
+  const enchants={efficiency:"效率",unbreaking:"耐久",fortune:"时运",silk_touch:"精准采集",
+    sharpness:"锋利",protection:"保护",power:"力量",mending:"经验修补"};
   const label=row=>{
     const [x,y,z,slot]=row.slot;
-    const host=row.chest==="minecraft:chest"?"普通箱":"铁箱";
-    const item=row.id==="minecraft:shulker_box"?"潜影盒":"旅行背包";
+    const host=hosts[row.chest] || row.chest;
+    const color=colors[row.id.slice(10).replace(/_shulker_box$/,"")];
+    const item=row.id==="travelersbackpack:standard"?"旅行背包":
+      row.id==="minecraft:shulker_box"?"潜影盒":color?color+"潜影盒":row.id;
     return host+" ("+[x,y,z].join(", ")+") · 外槽 "+slot+" · "+item;
   };
   box.append(node("div","实验功能　/　仅本机","eyebrow"));
@@ -397,7 +406,7 @@ function rescueBox(view, files) {
     return box;
   }
   box.append(node("h2",preview?"核对将要恢复的物品":"从旧档恢复指定容器"),
-    node("p","关闭游戏与同步程序。仅尝试恢复基础旅行背包或无染色潜影盒。已有新库存、未知物品或额外字段会阻止整批操作。"));
+    node("p","关闭游戏与同步程序。仅尝试恢复基础旅行背包和原版潜影盒（含染色款）。已有新库存、未知物品或额外字段会阻止整批操作。"));
   if (view.error) box.append(node("p",view.error,"notice lost"));
   const choose=()=>{
     const list=node("div",undefined,"offers");
@@ -433,10 +442,14 @@ function rescueBox(view, files) {
     for (const {slot,item} of row.contents) {
       const parts=[item.id+" × "+item.count], c=item.components;
       if (c) {
-        const name=JSON.parse(c["minecraft:custom_name"]);
-        parts.push("名称 "+(typeof name==="string"?name:name.text),"损伤 "+c["minecraft:damage"]);
+        if ("minecraft:custom_name" in c) {
+          const name=JSON.parse(c["minecraft:custom_name"]);
+          parts.push("名称 "+(typeof name==="string"?name:name.text));
+        }
+        parts.push("损伤 "+c["minecraft:damage"]);
+        if ("minecraft:repair_cost" in c) parts.push("铁砧修复费用 "+c["minecraft:repair_cost"]);
         for (const [id,lvl] of Object.entries(c["minecraft:enchantments"].levels))
-          parts.push((id==="minecraft:efficiency"?"效率":"耐久")+" "+lvl);
+          parts.push((enchants[id.slice(10)] || id)+" "+lvl);
       }
       card.append(line("内槽 "+slot,parts.join(" · ")));
     }

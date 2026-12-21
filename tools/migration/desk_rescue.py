@@ -3,7 +3,7 @@ from pathlib import Path
 import secrets
 
 from . import desktop, difference, files, recovery
-from .recovery_items import BAG, BOX, require
+from .recovery_items import OUTER_ITEMS, require
 
 
 def candidates(diff):
@@ -18,7 +18,7 @@ def candidates(diff):
         if (row["group"] != "container" or pos["dimension"] != "minecraft:overworld"
                 or row["fromType"] not in recovery.CHESTS or row["fromType"] != row["toType"]
                 or pos["targetBlock"] != row["toType"] or row["flags"] != ["nested_storage"]
-                or not before or not after or before["id"] not in (BAG, BOX)
+                or not before or not after or before["id"] not in OUTER_ITEMS
                 or before["id"] != after["id"] or before["count"] != 1 or after["count"] != 1
                 or inside.get("source") != "read"
                 or not (row.get("innerRisk") == "unread" or inside["target"] == "legacy_only")):
