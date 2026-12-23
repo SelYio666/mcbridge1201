@@ -143,9 +143,9 @@ R13 说明[跳过的库存中哪些涉及战利品表](compare.md#战利品表�
 - portable：`dist/mcbridge-launcher-0.5.6.zip` 在全新 `work/tmp/p195-portable` 根目录跑 `test_portable.py --version 1.21.1`，deps + `/api/status` + `/guide` 全过（`RESULT: OK`）；`runs/p195-delivery-validation/portable-test.log`。
 - panel：同源 `tools/pcl_panel.py` 打开面板，103 个正式版、PCL 目录默认值正常（`panel-smoke.png`）；完整点击安装 E2E 未做；面板资产只下载到 3,361,813/12,361,982 bytes。
   **2026-10-30 更正（p211）**：当时把"记录里的路径不存在"当成了"本机没有 PCL2"——那是错的。
-  PCL2 **2.13.1.1** 一直在 `D:\浏览器所下载文件\我的世界PCL2启动器_2.12.8.2\plain craft launcher 2.exe`，
-  只有 p137 记录的 `D:\我的世界\.minecraft\涟漪专用启动器` 被删了（桌面快捷方式仍指向那个死路径）。
-  其 `PCL/Setup.ini` 指向 `C:\Users\27682\AppData\Roaming\.minecraft`；顺带修掉"失效快捷方式被静默
+  PCL2 **2.13.1.1** 一直在 `<本地下载目录>\我的世界PCL2启动器_2.12.8.2\plain craft launcher 2.exe`，
+  只有 p137 记录的 `<本地游戏目录>\涟漪专用启动器` 被删了（桌面快捷方式仍指向那个死路径）。
+  其 `PCL/Setup.ini` 指向 `<APPDATA>\.minecraft`；顺带修掉"失效快捷方式被静默
   跳过"的问题（现在会点出死路径并说明回退）。证据 `runs/p211-pcl2-detect/`。
 - 门禁：`test_review_fixes` 97/97、`check_hashes` 1212/1212、`verify_evidence` passed；无新 release（v0.5.6）。
 - 边界：PCL2 当时确实没被检测到（p211 在另一个路径找到 2.13.1.1）、panel 资产不完整、干净/离线主机未验证。
@@ -388,7 +388,7 @@ AppleSkin 的配置界面是 **1.20.1 的 Cloth Config 11.1.136**（jar-in-jar�
 p211 查清了 PCL2 在哪、失效快捷方式不再静默；这一轮**真的按了那个按钮**，并把启动器换成快照版。
 
 - **快捷方式重建**：桌面 `Plain Craft Launcher 2.lnk` 原来指向已删除的
-  `D:\我的世界\.minecraft\涟漪专用启动器\…`，改指真实启动器后，`pcl2_from_desktop()` 首次**沿快捷方式**
+  `<本地游戏目录>\涟漪专用启动器\…`，改指真实启动器后，`pcl2_from_desktop()` 首次**沿快捷方式**
   解析出游戏目录（p211 时它返回 `None`，靠 `%APPDATA%` 兜底）。旧 `.lnk` 字节留档。
 - **面板真点**：先删掉上一轮装出来的 1.20.4 与 profile（`clean-state.json`），再调面板按钮的 command
   （`install_btn.invoke()`，与点击同一条路径）。10.3 s：`versions ['1.21.1'] → ['1.20.4','1.21.1']`，
