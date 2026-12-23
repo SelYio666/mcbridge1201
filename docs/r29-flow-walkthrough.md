@@ -65,4 +65,4 @@
 2. **准备 R29 第三项样本**：挑选 **1 份未用于调规则、且获授权的独立旧世界**，先写下重要资产清单和核对方法，再跑首份报告并人工抽查复核；若暂无独立世界，则如实标为**缺样本**，不拿自建样本充当盲测。
 3. **本机分工提示**：当前检测本机 `mcbridge-dsh` 码道反代未启动，本次走查在本地完成（未切换付费直连，未调用 Codex 或占用 OpenCode）。后续如需并行生成独立合成案例或脱敏测试问卷，可在启动本地反代并确认登录后派发。
 
-相关文档：[README](../README.md) · [desktop.md](desktop.md) · [compare.md](compare.md) · [rescue.md](rescue.md) · [checkup.md](checkup.md)
+相关文档：[README](../README.md) · [desktop.md](desktop.md) · [compare.md](compare.md) · [rescue.md](rescue.md) · [checkup.md](checkup.md) · [r29-real-world-boundary-check.md](r29-real-world-boundary-check.md)
