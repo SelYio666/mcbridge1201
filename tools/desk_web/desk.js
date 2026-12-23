@@ -123,12 +123,14 @@ function review(data) {
   else {
     body.append(line("旧版目录",data.source.path), line("目标目录",data.target.path));
     if (data.hasMods) {
-      const group = option("useMods","检查模组缺口",true);
+      const group = option("useMods","对照双端模组清单（源 mods ↔ 目标 mods）",true);
       group.append(node("p",data.sourcePack && data.targetPack
         ? "将使用两份整合包清单核对项目、版本和文件哈希。"
         : "将比较顶层 JAR。没有双端整合包清单时，同名文件只列为候选。"));
       body.append(group);
-    } else body.append(node("p","未找到成对的 mods 目录，本次跳过模组检查。"));
+    } else body.append(node("p",data.hasPreflight
+      ? "未找到成对的 mods 目录，跳过双端模组清单对照（仍可运行下方「升级前预警」核对旧世界与目标 mods）。"
+      : "未找到成对的 mods 目录，跳过双端模组清单对照。"));
     if (data.hasPreflight) {
       const group=option("usePreflight","升级前预警 · 旧世界对照目标模组",!data.hasWorlds);
       group.append(node("p","适用于 1.20.1 旧世界和 Fabric 1.21.1 目标。默认只读，预警摘要隐藏具体物品名和坐标。"));
@@ -618,11 +620,11 @@ function done(result, files) {
       } else box.append(node("p",balance.state === "unknown_seed" ? "无法核对世界种子，未计算物品总量。" : "没有可比物品记录，无法判断总量变化。"));
       if (loot.groups) {
         const c = loot.counts;
-        box.append(node("h3","跳过的 "+balance.excludedGroups+" 组库存中，"+loot.groups+" 组涉及战利品表"),
+        box.append(node("h3","战利品表容器（未开箱生成规则 · "+loot.groups+" 组，共跳过 "+balance.excludedGroups+" 组）"),
           numbers([["表名和种子相同",c.same || 0],["表名或种子变化",c.changed || 0,true],
                    ["仅来源观察到",c.source_only || 0],["仅目标观察到",c.target_only || 0],
                    ["其他情况",loot.groups-(c.same||0)-(c.changed||0)-(c.source_only||0)-(c.target_only||0)]]),
-          node("p","未计入物品总量。战利品表不能证明箱子为空或物品已保留。打开报告查看具体原因。"));
+          node("p","与上方实际库存风险分开展示，未计入物品总量；战利品表不能证明箱子为空或物品已保留。只有原有物品仅剩战利品表时才在顶部置顶暂停。"));
       }
       if (w.inner.changed || w.inner.aligned || w.inner.unknown) {
         box.append(node("h3","内层主仓 · 按外层槽位计"),

@@ -507,6 +507,8 @@ class ComparisonTest(unittest.TestCase):
         notice_page = html(self.result())
         self.assertIn("请勿只看磁盘读数", notice_page)
         self.assertIn("logs/latest.log", notice_page)
+        self.assertIn("分层概览", notice_page)
+        self.assertIn("自然生成战利品表容器", notice_page)
         self.assertNotIn("暂停升级 · ", notice_page)
 
     def test_denies_wrong_seed_nested_or_invalid_marker(self):

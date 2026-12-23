@@ -191,6 +191,12 @@ def html(report):
     gaps = "、".join(f"{GAPS[k][0]} {n}" for k, n in report["gaps"].items()) or "未记录其他扫描异常"
     warning = ("目标模组描述未读全或没有可识别的客户端声明。请先检查所选目录。"
                if info["unreadable"] or not info["declaredIdsAndAliases"] else "")
+    ns_result = (f'未找到同名 ID 的命名空间 <strong>{t["absent"]}</strong> 个，另有 {t["alias"]+t["nested"]+t["review"]} 个需复查。'
+                 if t["absent"] or t["alias"] or t["nested"] or t["review"]
+                 else '在已读范围内未发现缺失同名 ID 的命名空间。')
+    scope_note = ('<strong>检测覆盖范围限制：</strong>注册名前缀可能与模组 ID 不同；'
+                  '仅核对已识别容器、直接槽位及部分背包/潜影盒内层，未覆盖普通方块、实体、任务、脚本和模组私有存储。'
+                  '未发现缺口不代表无损，同名声明也不保证可启动或可用。')
     return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
@@ -208,8 +214,8 @@ article h3,article p{{margin:6px 0}}article small{{color:#91400e}}.stack{{border
 @media(max-width:740px){{table{{min-width:760px}}}}@media print{{div{{overflow:visible}}table{{min-width:0;font-size:11px}}td,th{{padding:5px}}}}
 </style><header>MCBridge　/　升级前预警　·　1.20.1 → Fabric 1.21.1</header>
 {"<p><strong>"+privacy+"</strong></p>" if private else ""}
-<h1>{title}</h1><aside>未找到同名 ID 的命名空间 <strong>{t["absent"]}</strong> 个，另有 {t["alias"]+t["nested"]+t["review"]} 个需复查。{warning}
-注册名前缀可能与模组 ID 不同。缺口不等于损失，同名也不保证可用。</aside>
+<h1>{title}</h1><aside>{ns_result}{" " + warning if warning else ""}</aside>
+<p>{scope_note}</p>
 {kiln_html(report.get("kilns", {}))}
 {furnace_html(report["furnaces"])}
 {line_html(report["furnaceLines"])}

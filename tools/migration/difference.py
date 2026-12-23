@@ -178,9 +178,10 @@ def loot_html(report):
                    f'　来源 {item["source"]} 处，目标 {item["target"]} 处</li>'
                    for item in info.get("references", ()))
     details = f'<b>本机引用明细</b><ul>{refs}</ul>' if refs else ""
-    return (f'<section><b>跳过的 {skipped} 组库存中，{info["groups"]} 组涉及战利品表</b>'
-            f'<ul>{lines}</ul>{details}<p>战利品表记录生成规则，不能据此确定箱内物品。'
-            '表名和种子字段一致也不保证实际产出相同。仅单侧观察到的记录不代表新增或丢失。</p></section>')
+    return (f'<section><b>战利品表容器（未开箱生成规则）· {info["groups"]} 组</b>'
+            f'<small>属于已跳过的 {skipped} 组库存之一，与实际库存风险分开展示。</small>'
+            f'<ul>{lines}</ul>{details}<p>战利品表记录生成规则，不能据此确定箱内物品；表名和种子字段一致也不保证实际产出相同。'
+            '仅单侧观察到的记录不代表新增或丢失；只有来源已有物品而目标仅剩战利品表时，才会在顶部触发暂停升级。</p></section>')
 
 
 def loot_side(side, fallback):
@@ -377,6 +378,26 @@ def html(report):
     marker_count = len(report["placeholderRules"]) if local else report["placeholderRules"]
     seed = "种子相同仍无法证明世界同源" if report["seedCheck"] == "same" else "无法核对种子"
     check = observations(report["source"], "来源", local) + observations(report["target"], "目标", local)
+    missing_cnt = report.get("missingSlots", {}).get("total", 0) - report.get("missingSlots", {}).get("possibleMoves", 0)
+    inner_risk = report.get("innerRisk", {})
+    risk_parts = [f"{label} {val}" for label, val in (
+        ("直接差异", report["totals"]["changed"]),
+        ("占位", report["totals"]["placeholder"]),
+        ("原位变空气", count),
+        ("原槽未见", missing_cnt),
+        ("内层未读出", inner_risk.get("unread", 0)),
+        ("内层为空", inner_risk.get("empty", 0)),
+        ("旧背包字段", report.get("legacyConflicts", 0)),
+        ("原有物变战利品表", stocked),
+    ) if val]
+    risk_text = "、".join(risk_parts) if risk_parts else "未触发置顶库存风险"
+    loot_groups = report.get("lootTables", {}).get("groups", 0)
+    layers = (f'<section class="layers"><b>分层概览</b>'
+              f'<div><span>① 实际库存风险与差异：<b>{risk_text}</b></span></div>'
+              f'<div><span>② 外层/记录未核实：<b>{report["totals"]["unverified"]}</b> 项'
+              f'（内层未核实 {inside.get("unknown", 0)}）</span>　'
+              f'<span>③ 自然生成战利品表容器：<b>{loot_groups}</b> 组</span></div>'
+              '<small>各指标统计口径不同，不作跨项相加；未知与未读出均不计为安全或已丢失。</small></section>')
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
@@ -384,6 +405,7 @@ def html(report):
 <body><main><header><b>MCBridge</b><span>{mode}</span></header>
 <h1>存档中哪些物品变了？</h1>
 {warning}
+{layers}
 {kiln_html(report)}
 {furnace_html(report)}
 {moves_html(report.get("possibleMoves"))}
@@ -415,6 +437,7 @@ button[aria-pressed=true]{background:#163f42;color:white;border-color:#163f42}
 article,section{min-width:0;background:white;border:1px solid #d0dfdb;border-radius:10px;padding:16px 20px;margin-top:12px}
 section.risk{background:#fff4eb;border-left:5px solid #a9321d;color:#792611}.risk p{margin-bottom:0}
 section.notice{background:#fff8e6;border-left:5px solid #9a6b16;color:#63430e}.notice p{margin-bottom:0}
+section.layers{background:#eef5f3;border-left:5px solid #1b5854;font-size:14px}section.layers span{display:inline-block;margin-right:10px}section.layers small{margin-top:4px}
 strong,.gaps b{color:#895712}article[data-status=changed] strong,article[data-status=placeholder] strong{color:#a9321d}
 article[data-status=aligned] strong{color:#006353}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pair>div{min-width:0;padding:10px 12px;background:#f4f7f7;border-radius:6px}small{display:block;color:#506d69}

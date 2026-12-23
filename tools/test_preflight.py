@@ -32,6 +32,11 @@ class PreflightTest(unittest.TestCase):
         self.assertTrue(r["incomplete"])
         self.assertIsNone(r["worldRetention"])
         self.assertIn("暂停升级", preflight.html(r))
+        self.assertIn("检测覆盖范围限制", preflight.html(r))
+        jar(self.mods / "demo.jar", "demo", "1.21.1")
+        clean_page = preflight.html(self.run_scan())
+        self.assertIn("在已读范围内未发现缺失同名 ID 的命名空间", clean_page)
+        self.assertIn("检测覆盖范围限制", clean_page)
 
     def test_exact_id_only_and_version(self):
         for name, attrs, version, expected in [
