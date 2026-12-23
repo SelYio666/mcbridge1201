@@ -497,6 +497,18 @@ class ComparisonTest(unittest.TestCase):
                 self.assertNotIn(secret, raw)
         self.assertEqual(html(json.loads(self.cli())), self.cli("--format", "html").strip())
 
+    def test_unverified_only_and_missing_hints_guide_user(self):
+        make(self.right, 3955, target())
+        missing_page = html(self.result())
+        self.assertIn("正常加工消耗或移位", missing_page)
+        self.assertIn("从未用新版打开过的原始旧档", missing_page)
+        self.assertIn("磁盘无差异不代表关服正常", missing_page)
+        make(self.right, 3955, chunk(contents=[pick()]))
+        notice_page = html(self.result())
+        self.assertIn("请勿只看磁盘读数", notice_page)
+        self.assertIn("logs/latest.log", notice_page)
+        self.assertNotIn("暂停升级 · ", notice_page)
+
     def test_denies_wrong_seed_nested_or_invalid_marker(self):
         self.cli("--placeholder-id", "not-an-id", reject=True)
         with self.assertRaises(files.Refused):

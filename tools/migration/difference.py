@@ -342,7 +342,7 @@ def html(report):
     if pending:
         refs = risk_links(r for r in report["rows"] if r.get("missingAtSlot") and not r.get("possibleMove"))
         warning += (f'<section class="risk"><b>暂停升级 · 原槽未见物品，{pending} 个槽位需追查</b>'
-                    '<p>两端库存可读，目标原槽为空。请保留原档，检查物品是否移位。'
+                    '<p>两端库存可读，目标原槽为空。请保留原档，先结合下方机器/窑炉记录排查正常加工消耗或移位。'
                     '含内层库存的物品可能计入未核实，即使直接差异为零也要检查。</p>'
                     f'{refs}</section>')
     for kind, label in (("unread", "目标主仓未读出"), ("empty", "目标主仓为空")):
@@ -362,6 +362,10 @@ def html(report):
     if stocked:
         warning += (f'<section class="risk"><b>暂停升级 · {stocked} 处原有物品的容器仅见目标战利品表</b>'
                     '<p>请保留原档，核对原物品去向。不要直接开箱写回。</p></section>')
+    if not warning and report["totals"]["unverified"]:
+        warning = (f'<section class="notice"><b>仍有 {report["totals"]["unverified"]} 项待核实 · 请勿只看磁盘读数</b>'
+                   '<p>当前未触发置顶暂停条件，但待核实项不能按安全处理，退出码 0 也不代表关服无异常。'
+                   '请同时检查 <code>logs/latest.log</code> 和下方读取范围。</p></section>')
     ordered = sorted(report["rows"], key=lambda row: ("target_air" not in row["flags"],
                                                       not (row.get("missingAtSlot") and not row.get("possibleMove")),
                                                       not row.get("innerRisk"),
@@ -386,14 +390,14 @@ def html(report):
 {balance_html(report.get("quantityBalance"))}
 {loot_html(report)}
 {summary}
-<p>按原位置和槽位对照两份离线副本。{seed}，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
+<p>按原位置和槽位对照两份离线副本。{seed}，来源应是从未用新版打开过的原始旧档，请确认来自同一快照。位置变化不代表物品已永久丢失。</p>
 <nav aria-label="按结果筛选">{''.join(buttons)}</nav>
 <p class="scope">下列比例只针对来源里已枚举的库存和物品堆。查到差异也算完成核对。全世界资产总量未知，无法给出保留率。</p>
 <div class="counts">{''.join(coverage)}</div>
 <h2>逐项核对</h2><p>每行对应一个直接槽位，或一组空库存、无法逐槽比对的记录。冲突项与占位均不计入相符。</p>
 <output aria-live="polite">显示 {total} 条</output>{rows}
 <h2>读取范围与下一步</h2><div class="pair">{check}</div>
-<footer>指定了 {marker_count} 个占位标识。只在运行时出现的占位可能无法从磁盘识别。仅查已识别的库存和部分电炉储能，未验证存储网络、机器功能、任务或实际取用。升级前请独立备份。</footer>
+<footer>指定了 {marker_count} 个占位标识。只在运行时出现的占位可能无法从磁盘识别。仅查已识别的库存和部分电炉储能，未验证存储网络、机器功能、任务或实际取用。磁盘无差异不代表关服正常，请同步检查 <code>logs/latest.log</code> 与上方待核实项。升级前请独立备份。</footer>
 </main><script>{SCRIPT}</script></body></html>"""
 
 
@@ -410,6 +414,7 @@ button[aria-pressed=true]{background:#163f42;color:white;border-color:#163f42}
 .counts{justify-content:space-between;background:#e1eee9;padding:13px 18px;border-radius:9px;font-size:14px}
 article,section{min-width:0;background:white;border:1px solid #d0dfdb;border-radius:10px;padding:16px 20px;margin-top:12px}
 section.risk{background:#fff4eb;border-left:5px solid #a9321d;color:#792611}.risk p{margin-bottom:0}
+section.notice{background:#fff8e6;border-left:5px solid #9a6b16;color:#63430e}.notice p{margin-bottom:0}
 strong,.gaps b{color:#895712}article[data-status=changed] strong,article[data-status=placeholder] strong{color:#a9321d}
 article[data-status=aligned] strong{color:#006353}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pair>div{min-width:0;padding:10px 12px;background:#f4f7f7;border-radius:6px}small{display:block;color:#506d69}
