@@ -224,6 +224,52 @@ class Checkup(unittest.TestCase):
                                                   "sha256": "b"*64, "verdict": "clean_static"}]}), "utf-8")
         self.assertIn("缺少记录", run("--plan", path))
 
+    def write_plan_and_upgrades(self, upgrades_target=None):
+        base = dict(stage="ANALYZED", counts={})
+        plan = {"schemaVersion": "0.1-draft", "summary": {"artifacts": 4, "cleanStatic": 1},
+                "target": {"minecraft": "1.21.1", "loader": "fabric"},
+                "artifacts": [dict(base, file="a.jar", sha256="a"*64, verdict="blocked_static"),
+                              dict(base, file="b.jar", sha256="b"*64, verdict="blocked_static"),
+                              dict(base, file="c.jar", sha256="c"*64, verdict="clean_static"),
+                              dict(base, file="d.jar", sha256="d"*64, verdict="wrong_loader")]}
+        upgrades = {"schema": "mcbridge.upgrades/1", "fetchedAt": "2026-12-25T00:00:00Z",
+                    "target": upgrades_target or {"minecraft": "1.21.1", "loader": "fabric"},
+                    "artifacts": [{"file": "a.jar", "sha256": "a"*64, "status": "official", "version": "2.0"},
+                                  {"file": "b.jar", "sha256": "b"*64, "status": "none"},
+                                  {"file": "c.jar", "sha256": "c"*64, "status": "unlisted"}]}
+        p, u = self.temp / "plan.json", self.temp / "upgrades.json"
+        p.write_text(json.dumps(plan), "utf-8")
+        u.write_text(json.dumps(upgrades), "utf-8")
+        return p, u
+
+    def test_official_versions_split_blocked_mods_into_replace_and_migrate(self):
+        plan, upgrades = self.write_plan_and_upgrades()
+        static = read_report("--plan", plan, "--upgrades", upgrades)["static"]
+        self.assertEqual(static["upgrades"]["summary"],
+                         {"replace": 1, "migrate": 1, "try": 1, "unchecked": 1})
+        self.assertEqual([r["action"] for r in static["rows"]], ["replace", "migrate", "try", "unchecked"])
+        self.assertEqual(static["upgrades"]["blockingLeft"], 2)
+        self.assertIn("换官方新版 2.0", run("--plan", plan, "--upgrades", upgrades))
+
+    def test_upgrades_for_another_target_or_without_plan_are_refused(self):
+        plan, upgrades = self.write_plan_and_upgrades({"minecraft": "1.21.4", "loader": "fabric"})
+        self.assertIn("不一致", run("--plan", plan, "--upgrades", upgrades, ok=False))
+        self.assertIn("--plan", run("--upgrades", upgrades, ok=False))
+
+    def test_lookup_classification_needs_no_network(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        from checkup_upgrades import classify
+        jars = [("a.jar", "a"*64, "A"), ("b.jar", "b"*64, "B"), ("c.jar", "c"*64, "C"), ("d.jar", "d"*64, "D")]
+        known = {"A": {"id": "v1", "project_id": "p"}, "B": {"id": "v2", "project_id": "q"},
+                 "D": {"id": "v4", "project_id": "s"}}
+        updates = {"A": {"id": "v9", "version_number": "9.0"}, "D": {"id": "v4", "version_number": "4.0"}}
+        rows = {r["file"]: r for r in classify(jars, known, updates)}
+        self.assertEqual(rows["a.jar"]["status"], "official")
+        self.assertFalse(rows["a.jar"]["current"])
+        self.assertEqual(rows["b.jar"]["status"], "none")
+        self.assertEqual(rows["c.jar"]["status"], "unlisted")
+        self.assertTrue(rows["d.jar"]["current"])
+
 
 if __name__ == "__main__":
     unittest.main()

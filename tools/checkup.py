@@ -93,10 +93,53 @@ def static_plan(data):
             "rows": rows}
 
 
+UPGRADE_STATUS = ("official", "none", "unlisted")
+
+
+def apply_upgrades(plan, data):
+    """Attach an offline Modrinth lookup to plan rows by SHA-256. Never trusts file names."""
+    if not isinstance(data, dict) or data.get("schema") != "mcbridge.upgrades/1":
+        raise ValueError("需要 mcbridge.upgrades/1 格式的官方新版查询结果")
+    target = data.get("target") if isinstance(data.get("target"), dict) else {}
+    if any(target.get(k) != plan["target"].get(k) for k in ("minecraft", "loader")):
+        raise ValueError("官方新版查询的目标版本与静态计划不一致")
+    found = {}
+    for item in data.get("artifacts") if isinstance(data.get("artifacts"), list) else []:
+        if isinstance(item, dict) and digest(item.get("sha256")) and item.get("status") in UPGRADE_STATUS:
+            found[item["sha256"]] = item
+    counts = dict.fromkeys(("replace", "migrate", "try", "unchecked"), 0)
+    for row in plan["rows"]:
+        hit = found.get(row["sha256"]) if row["sha256"] else None
+        if hit is None:
+            action = "unchecked"
+        elif hit["status"] == "official":
+            action = "replace"
+            version = hit.get("version")
+            row["officialVersion"] = str(version) if isinstance(version, (str, int)) else "版本号未知"
+            if hit.get("current") is True:
+                row["currentSupportsTarget"] = True
+        else:
+            action = "try" if row["category"] == "cleanStatic" else "migrate"
+        if hit is not None:
+            row["modrinth"] = hit["status"]
+        row["action"] = action
+        counts[action] += 1
+    blocking = sum(r["action"] != "replace" and r["category"] in ("blockedStatic", "wrongLoader")
+                   for r in plan["rows"])
+    fetched = data.get("fetchedAt")
+    plan["upgrades"] = {"summary": counts, "blockingLeft": blocking,
+                        "fetchedAt": fetched if isinstance(fetched, str) else None}
+
+
 def conclusion(report):
     counts = report.get("static", {}).get("summary", {})
     checks = {row["status"] for row in report.get("checks", [])}
-    if ("changed" in checks or any(counts.get(k) for k in ("blockedStatic", "wrongLoader"))
+    upgrades = report.get("static", {}).get("upgrades")
+    blocked = (upgrades["blockingLeft"] if upgrades
+               else any(counts.get(k) for k in ("blockedStatic", "wrongLoader")))
+    if upgrades and upgrades["summary"]["unchecked"]:
+        blocked = blocked or any(counts.get(k) for k in ("blockedStatic", "wrongLoader"))
+    if ("changed" in checks or blocked
             or report.get("directoryStatus") == "blocked"):
         return "stop"
     plan = report.get("static", {})
@@ -115,20 +158,26 @@ def main():
     parser.add_argument("--plan", type=Path, help="MCBridge analyze 生成的静态 plan.json")
     parser.add_argument("--root", type=Path, help="游戏根目录，仅读取候选目录和标记信息")
     parser.add_argument("--readings", type=Path, help="按 mcbridge.readings/1 提取的读数 JSON")
+    parser.add_argument("--upgrades", type=Path,
+                        help="checkup_upgrades.py 写出的官方新版查询结果，需与 --plan 同用")
     parser.add_argument("--demo", action="store_true", help="回放内置 p0 和 V07，不能混用其他输入")
     parser.add_argument("--format", choices=("text", "json", "html"), default="text", help="默认 text")
     args = parser.parse_args()
     if args.demo:
-        if args.plan or args.readings or args.root:
+        if args.plan or args.readings or args.root or args.upgrades:
             parser.error("演示不能与其他输入混用")
         args.plan = ROOT / "runs/p0-fabric-target/plan.json"
         args.readings = ROOT / "fixtures/checkup/observations.json"
     elif not (args.plan or args.root or args.readings):
         parser.error("请选择 --demo、--root、--plan 或 --readings")
+    if args.upgrades and not args.plan:
+        parser.error("--upgrades 需要与 --plan 同用")
     try:
         report = {"schema": "mcbridge.checkup/1", "mode": "demo" if args.demo else "review", "sources": {}}
         if args.plan:
             report["static"] = static_plan(load_input(args.plan, "plan", report))
+            if args.upgrades:
+                apply_upgrades(report["static"], load_input(args.upgrades, "upgrades", report))
         if args.root:
             report["instances"] = discover(args.root)
             report["directoryStatus"] = directory_status(report["instances"])

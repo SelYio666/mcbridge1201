@@ -540,6 +540,7 @@ FILES = [
     "tools/checkup_instances.py",
     "tools/checkup_readings.py",
     "tools/checkup_report.py",
+    "tools/checkup_upgrades.py",
     "tools/checkup.css",
     "tools/test_checkup.py",
     "runs/p114-launcher-e2e/README.md",

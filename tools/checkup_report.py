@@ -10,6 +10,8 @@ LABEL = {
     "cleanStatic": "静态正常", "blockedStatic": "静态阻断", "wrongLoader": "加载器不匹配",
     "needsDependency": "缺依赖", "needsNamespaceIndex": "缺命名空间索引",
 }
+ACTION = {"replace": "换官方新版", "migrate": "需要处理", "try": "可以先试", "unchecked": "未查询"}
+ORDER = {"migrate": 0, "try": 1, "unchecked": 2, "replace": 3}
 DIR = {"directory": "存在", "blocked": "链接或不可读", "absent": "未发现", "file": "非目录"}
 
 
@@ -64,9 +66,28 @@ def findings(record):
         prior = plan["reportedCleanStatic"]
         if prior is not None and prior != s["cleanStatic"]:
             yield "changed", [f"原报告静态正常 {prior}，逐项复算为 {s['cleanStatic']}。原始文件未更改。"]
-        for i, row in enumerate(plan["rows"], 1):
+        upgrades = plan.get("upgrades")
+        if upgrades:
+            u = upgrades["summary"]
+            yield "heading", ["官方新版"]
+            yield "info", ["　".join(f"{ACTION[k]} {u[k]}" for k in ("replace", "migrate", "try", "unchecked")),
+                           f"来自 Modrinth · 查询于 {safe(upgrades['fetchedAt'] or '时间未知')}。"
+                           "有官方新版的模组直接换新版，不必迁移。"]
+            rows = sorted(enumerate(plan["rows"], 1), key=lambda r: ORDER[r[1]["action"]])
+        else:
+            rows = enumerate(plan["rows"], 1)
+        for i, row in rows:
             k = row["category"]
-            yield k, [f"{i:02d}　{LABEL[k]} · {safe(row['file'])}"]
+            line = f"{i:02d}　{LABEL[k]} · {safe(row['file'])}"
+            if "action" in row:
+                line += f" → {ACTION[row['action']]}"
+                if row.get("currentSupportsTarget"):
+                    line = line.replace(f" → {ACTION['replace']}", " → 当前版本已标明支持目标版本")
+                elif row.get("officialVersion"):
+                    line += f" {safe(row['officialVersion'])}"
+                elif row.get("modrinth") == "unlisted":
+                    line += "（Modrinth 未收录）"
+            yield k, [line]
     yield "heading", ["证据范围"]
     yield "info", [f"记录格式 {record['schema']} · SHA-256",
                    *(f"{k} · {v}" for k, v in record["sources"].items())]
