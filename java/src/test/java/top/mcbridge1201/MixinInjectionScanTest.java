@@ -125,6 +125,24 @@ class MixinInjectionScanTest {
     }
 
     @Test
+    void skipsNullEntryInMixinListLikeMixinDoes() throws Exception {
+        // memoryleakfix-fabric 1.1.2 ships "client": [..., null]; the scan used to crash.
+        Path dir = Path.of("build", "test-tmp", "mixin-null-entry");
+        Files.createDirectories(dir);
+        Path jar = dir.resolve("mixin.jar");
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("test.mixins.json", ("{\"package\":\"test\",\"client\":[\"TestMixin\",null]}")
+                .getBytes(StandardCharsets.UTF_8));
+        entries.put("test/TestMixin.class", syntheticMixin("method_59()V"));
+        writeJar(jar, entries);
+
+        ArtifactScanner.Artifact a = ArtifactScanner.scan(jar);
+        assertEquals(1, a.mixins.size());
+        assertEquals("test/TestMixin", a.mixins.get(0).mixinClass);
+        assertTrue(a.errors.stream().anyMatch(e -> e.contains("non-string entry")), a.errors.toString());
+    }
+
+    @Test
     void mapsNamedInjectionTargetThroughRefmap() throws Exception {
         Path dir = Path.of("build", "test-tmp", "mixin-refmap");
         Files.createDirectories(dir);

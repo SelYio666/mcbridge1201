@@ -321,6 +321,12 @@ public final class ArtifactScanner {
             for (String side : List.of("mixins", "client", "server")) {
                 if (!o.has(side) || !o.get(side).isJsonArray()) continue;
                 for (JsonElement el : o.getAsJsonArray(side)) {
+                    // Mixin skips null entries (memoryleakfix ships one); never crash the scan.
+                    if (el == null || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isString()) {
+                        a.errors.add("mixin config " + prefix + cfg + ":" + side
+                                + ": skipped non-string entry " + el);
+                        continue;
+                    }
                     MixinInfo mi = new MixinInfo();
                     mi.configName = prefix + cfg + ":" + side;
                     mi.declaredClasses = 1;
