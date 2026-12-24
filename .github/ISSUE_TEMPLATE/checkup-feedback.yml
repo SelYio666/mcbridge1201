@@ -1,0 +1,70 @@
+﻿name: 体检试用反馈
+description: 试用 MCBridge 体检后，按步骤告诉我结果
+title: "[体检反馈] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先备份存档，只在副本上试用。工具不会打开你的世界，也不会自动修复存档。
+        没跑完也欢迎提交，请在第 3 项写明停在哪一步。
+  - type: input
+    id: version
+    attributes:
+      label: 1. 版本和系统
+      description: 工具版本（或提交号）、Python 版本、Windows/Mac/Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: scale
+    attributes:
+      label: 2. 你的情况
+      options:
+        - 自己玩的单人存档
+        - 小型服务器（10 人以下）
+        - 中大型服务器
+        - 只是看看
+    validations:
+      required: true
+  - type: dropdown
+    id: finished
+    attributes:
+      label: 3. 你跑完体检了吗
+      options:
+        - 跑完了，用时 30 分钟内
+        - 跑完了，用时超过 30 分钟
+        - 中途卡住了（请在第 5 项写明卡在哪一步）
+        - 没开始
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 4. 报告里列出的损失，你看得懂吗
+      description: 哪几行看不懂？哪些你觉得是误报或漏报？可贴截图（先删去路径里的用户名）。
+  - type: textarea
+    id: stuck
+    attributes:
+      label: 5. 卡住或出错的地方
+      description: 完整报错文本，或说明做到第几步。
+  - type: dropdown
+    id: decision
+    attributes:
+      label: 6. 这份报告改变了你的升级决定吗
+      options:
+        - 改变了（延后升级，或决定先处理某些模组）
+        - 没改变，我本来就打算这样
+        - 说不清
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: 7. 还有什么想说的
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: 确认
+      options:
+        - label: 我没有贴出密码、令牌或私人路径
+          required: true
