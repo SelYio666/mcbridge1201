@@ -256,6 +256,38 @@ class Checkup(unittest.TestCase):
         self.assertIn("不一致", run("--plan", plan, "--upgrades", upgrades, ok=False))
         self.assertIn("--plan", run("--upgrades", upgrades, ok=False))
 
+    def test_pack_comparison_marks_dropped_mods_and_lists_additions(self):
+        plan, upgrades = self.write_plan_and_upgrades()
+        data = json.loads(upgrades.read_text("utf-8"))
+        data["artifacts"][0]["inPack"] = False
+        data["artifacts"][1]["inPack"] = True
+        data["pack"] = {"slug": "demo-pack", "version": "2.0",
+                        "added": [{"project": "x", "title": "Cubes Without Borders"}]}
+        upgrades.write_text(json.dumps(data), "utf-8")
+        static = read_report("--plan", plan, "--upgrades", upgrades)["static"]
+        self.assertEqual(static["upgrades"]["pack"]["dropped"], 1)
+        self.assertEqual([r.get("inPack") for r in static["rows"]], [False, True, None, None])
+        text = run("--plan", plan, "--upgrades", upgrades)
+        self.assertIn("整合包新版已去掉", text)
+        self.assertIn("新增 · Cubes Without Borders", text)
+
+    def test_attach_pack_needs_no_network_beyond_the_opener(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        from checkup_upgrades import attach_pack
+
+        class Reply:
+            def __init__(self, body): self.body = body
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n=-1): return self.body
+
+        rows = [{"file": "a.jar", "project": "A"}, {"file": "b.jar", "project": "B"}, {"file": "c.jar"}]
+        pack = {"slug": "p", "version": "1", "projects": {"A", "N"}}
+        opener = lambda req, timeout: Reply(json.dumps([{"id": "N", "title": "New Mod"}]).encode())
+        info = attach_pack(rows, pack, opener)
+        self.assertEqual([r.get("inPack") for r in rows], [True, False, None])
+        self.assertEqual(info["added"], [{"project": "N", "title": "New Mod"}])
+
     def test_lookup_classification_needs_no_network(self):
         sys.path.insert(0, str(ROOT / "tools"))
         from checkup_upgrades import classify

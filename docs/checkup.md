@@ -44,6 +44,8 @@ python -B tools/checkup.py --plan plan.json --upgrades upgrades.json
 - 有官方新版的静态阻断不再导致"暂停迁移"。只要还剩"需要处理"或"未查询"的阻断项，结论仍是暂停。
 - "有官方新版"只说明作者发布了标明支持目标版本的文件，不代表新版保留旧存档里的数据。换版前仍要先备份，在副本里核对。
 - 实测：Fabulously Optimized 5.4.1（48 个模组）静态阻断 43 个，查官方新版后需要处理的只剩 3 个。
+- 如果实例来自 Modrinth 整合包，加 `--pack <整合包名称>`，例如 `--pack fabulously-optimized`。工具会下载该整合包在目标版本的最新一版，只读取其中的模组清单，然后标出作者去掉了哪些模组、新增了哪些模组。工具不判断谁替代了谁。
+- 实测同一整合包：需要处理的 3 个，作者在 6.5.0 都去掉了，改用 Cubes Without Borders 和 Paginated Advancements 替代，或者直接不要。另有 Indium 和 Fadeless 虽有官方新版，作者也去掉了。
 
 ### 目录判断
 

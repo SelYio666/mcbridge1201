@@ -122,6 +122,8 @@ def apply_upgrades(plan, data):
             action = "try" if row["category"] == "cleanStatic" else "migrate"
         if hit is not None:
             row["modrinth"] = hit["status"]
+            if type(hit.get("inPack")) is bool:
+                row["inPack"] = hit["inPack"]
         row["action"] = action
         counts[action] += 1
     blocking = sum(r["action"] != "replace" and r["category"] in ("blockedStatic", "wrongLoader")
@@ -129,6 +131,13 @@ def apply_upgrades(plan, data):
     fetched = data.get("fetchedAt")
     plan["upgrades"] = {"summary": counts, "blockingLeft": blocking,
                         "fetchedAt": fetched if isinstance(fetched, str) else None}
+    pack = data.get("pack")
+    if isinstance(pack, dict) and isinstance(pack.get("slug"), str):
+        added = pack.get("added") if isinstance(pack.get("added"), list) else []
+        plan["upgrades"]["pack"] = {
+            "slug": pack["slug"], "version": str(pack.get("version") or "版本未知"),
+            "added": [str(a.get("title") or a.get("project")) for a in added if isinstance(a, dict)],
+            "dropped": sum(r.get("inPack") is False for r in plan["rows"])}
 
 
 def conclusion(report):

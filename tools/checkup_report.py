@@ -87,7 +87,15 @@ def findings(record):
                     line += f" {safe(row['officialVersion'])}"
                 elif row.get("modrinth") == "unlisted":
                     line += "（Modrinth 未收录）"
+                if row.get("inPack") is False:
+                    line += " · 整合包新版已去掉"
             yield k, [line]
+        pack = upgrades.get("pack") if upgrades else None
+        if pack:
+            yield "heading", ["整合包作者的做法"]
+            yield "info", [f"{safe(pack['slug'])} {safe(pack['version'])} · 去掉 {pack['dropped']} 个 · 新增 {len(pack['added'])} 个",
+                           "作者去掉的模组可能已不需要，或已换成新增的模组。工具不判断谁替代谁。",
+                           *(f"新增 · {safe(t)}" for t in pack["added"])]
     yield "heading", ["证据范围"]
     yield "info", [f"记录格式 {record['schema']} · SHA-256",
                    *(f"{k} · {v}" for k, v in record["sources"].items())]
