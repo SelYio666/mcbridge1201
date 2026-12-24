@@ -4,6 +4,8 @@
 
 MCBridge 研究如何让旧模组在指定的新环境中保留玩法。首条路线从 **Fabric 1.20.1** 到 **Fabric 1.21.1**。升级前先在副本中核对物品、容器和机器的变化，再决定是否迁移。
 
+> **试用后请告诉我结果**：先备份存档，只在副本上试用。跑完或卡住都请填写 [体检试用反馈](https://github.com/SelYio666/mcbridge1201/issues/new?template=checkup-feedback.yml)，共 7 项，约 5 分钟。
+
 ## 试用整合包只读体检
 
 **源码预览**，尚未打包进 [v0.5.10 启动器](https://github.com/SelYio666/mcbridge1201/releases/tag/v0.5.10)。下载或克隆仓库后，在根目录用 Python 3.10 及以上版本运行以下命令。演示无需安装游戏或下载模组。
