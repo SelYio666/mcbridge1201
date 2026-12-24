@@ -105,6 +105,10 @@ class Checkup(unittest.TestCase):
         self.assertEqual(item["status"], "blocked")
         self.assertEqual(item["candidates"][1]["saves"], "blocked")
         self.assertIn("链接", run("--root", link, ok=False))
+        # The error names the linked layer and its target, even below it.
+        message = run("--root", link / "inner", ok=False)
+        self.assertIn(str(link), message)
+        self.assertIn(outside.name, message)
 
     def test_empty_or_multiple_version_roots_do_not_select_an_instance(self):
         self.assertEqual(read_report("--root", self.temp)["instances"][0]["status"], "unknown")

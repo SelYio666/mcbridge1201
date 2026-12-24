@@ -1,4 +1,5 @@
 """Directory-only discovery for the offline checkup, separate from launchable versions."""
+import os
 import stat
 from pathlib import Path
 
@@ -44,11 +45,30 @@ def directory_status(instances):
     return instances[0]["status"]
 
 
+def link_target(path):
+    try:
+        target = os.readlink(path)
+    except (OSError, ValueError):
+        return ""
+    return target[4:] if target.startswith("\\\\?\\") else target
+
+
 def plain_path(value: Path, kind: str):
     path = value.absolute()
-    if (".." in path.parts or any(entry_type(p) != "directory" for p in reversed(path.parents))
-            or entry_type(path) != kind):
-        raise ValueError("输入不可用、类型错误或包含链接，需指定不含 .. 的普通路径")
+    if ".." in path.parts:
+        raise ValueError(f"路径含 ..，请写完整路径：{path}")
+    for part in [*reversed(path.parents), path]:
+        found = entry_type(part)
+        if found == "blocked" and part.exists():
+            target = link_target(part)
+            hint = f"，请改用它指向的真实路径：{target}" if target else "，请改用它指向的真实路径"
+            raise ValueError(f"这一层是链接（junction 或符号链接），工具不跟随链接：{part}{hint}")
+        if found == "absent":
+            raise ValueError(f"找不到这一层：{part}")
+        if part != path and found != "directory":
+            raise ValueError(f"这一层不是文件夹：{part}")
+    if entry_type(path) != kind:
+        raise ValueError(f"需要{'文件夹' if kind == 'directory' else '文件'}：{path}")
     return path
 
 
