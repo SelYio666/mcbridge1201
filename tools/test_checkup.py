@@ -254,7 +254,17 @@ class Checkup(unittest.TestCase):
     def test_upgrades_for_another_target_or_without_plan_are_refused(self):
         plan, upgrades = self.write_plan_and_upgrades({"minecraft": "1.21.4", "loader": "fabric"})
         self.assertIn("不一致", run("--plan", plan, "--upgrades", upgrades, ok=False))
-        self.assertIn("--plan", run("--upgrades", upgrades, ok=False))
+
+    def test_upgrades_alone_need_no_static_plan_and_stay_unconfirmed(self):
+        _, upgrades = self.write_plan_and_upgrades()
+        report = read_report("--upgrades", upgrades)
+        only = report["upgradesOnly"]
+        self.assertEqual(only["summary"], {"artifacts": 3, "replace": 1, "check": 2})
+        self.assertEqual(report["conclusion"], "unknown")
+        self.assertNotIn("static", report)
+        text = run("--upgrades", upgrades)
+        self.assertIn("没有官方新版", text)
+        self.assertIn("换官方新版 2.0", text)
 
     def test_pack_comparison_marks_dropped_mods_and_lists_additions(self):
         plan, upgrades = self.write_plan_and_upgrades()

@@ -10,8 +10,29 @@ LABEL = {
     "cleanStatic": "静态正常", "blockedStatic": "静态阻断", "wrongLoader": "加载器不匹配",
     "needsDependency": "缺依赖", "needsNamespaceIndex": "缺命名空间索引",
 }
-ACTION = {"replace": "换官方新版", "migrate": "需要处理", "try": "可以先试", "unchecked": "未查询"}
-ORDER = {"migrate": 0, "try": 1, "unchecked": 2, "replace": 3}
+ACTION = {"replace": "换官方新版", "migrate": "需要处理", "try": "可以先试", "unchecked": "未查询",
+          "check": "没有官方新版"}
+ORDER = {"migrate": 0, "check": 0, "try": 1, "unchecked": 2, "replace": 3}
+
+
+def upgrade_line(i, row, prefix=""):
+    line = f"{i:02d}　{prefix}{safe(row['file'])} → {ACTION[row['action']]}"
+    if row.get("currentSupportsTarget"):
+        line = line.replace(f" → {ACTION['replace']}", " → 当前版本已标明支持目标版本")
+    elif row.get("officialVersion"):
+        line += f" {safe(row['officialVersion'])}"
+    elif row.get("modrinth") == "unlisted":
+        line += "（Modrinth 未收录）"
+    if row.get("inPack") is False:
+        line += " · 整合包新版已去掉"
+    return line
+
+
+def pack_block(pack):
+    yield "heading", ["整合包作者的做法"]
+    yield "info", [f"{safe(pack['slug'])} {safe(pack['version'])} · 去掉 {pack['dropped']} 个 · 新增 {len(pack['added'])} 个",
+                   "作者去掉的模组可能已不需要，或已换成新增的模组。工具不判断谁替代谁。",
+                   *(f"新增 · {safe(t)}" for t in pack["added"])]
 DIR = {"directory": "存在", "blocked": "链接或不可读", "absent": "未发现", "file": "非目录"}
 
 
@@ -78,24 +99,26 @@ def findings(record):
             rows = enumerate(plan["rows"], 1)
         for i, row in rows:
             k = row["category"]
-            line = f"{i:02d}　{LABEL[k]} · {safe(row['file'])}"
             if "action" in row:
-                line += f" → {ACTION[row['action']]}"
-                if row.get("currentSupportsTarget"):
-                    line = line.replace(f" → {ACTION['replace']}", " → 当前版本已标明支持目标版本")
-                elif row.get("officialVersion"):
-                    line += f" {safe(row['officialVersion'])}"
-                elif row.get("modrinth") == "unlisted":
-                    line += "（Modrinth 未收录）"
-                if row.get("inPack") is False:
-                    line += " · 整合包新版已去掉"
-            yield k, [line]
+                yield k, [upgrade_line(i, row, f"{LABEL[k]} · ")]
+            else:
+                yield k, [f"{i:02d}　{LABEL[k]} · {safe(row['file'])}"]
         pack = upgrades.get("pack") if upgrades else None
         if pack:
-            yield "heading", ["整合包作者的做法"]
-            yield "info", [f"{safe(pack['slug'])} {safe(pack['version'])} · 去掉 {pack['dropped']} 个 · 新增 {len(pack['added'])} 个",
-                           "作者去掉的模组可能已不需要，或已换成新增的模组。工具不判断谁替代谁。",
-                           *(f"新增 · {safe(t)}" for t in pack["added"])]
+            yield from pack_block(pack)
+    if "upgradesOnly" in record:
+        only = record["upgradesOnly"]
+        s, target = only["summary"], only["target"]
+        yield "heading", ["官方新版"]
+        yield "info", [f"{safe(target.get('loader', '加载器未知'))} · {safe(target.get('minecraft', '版本未知'))} · 共 {s['artifacts']} 项",
+                       f"{ACTION['replace']} {s['replace']}　{ACTION['check']} {s['check']}",
+                       f"来自 Modrinth · 查询于 {safe(only['fetchedAt'] or '时间未知')}。未做静态分析，"
+                       "没有官方新版的模组需要自己查替代或决定不要。"]
+        ordered = sorted(enumerate(only["rows"], 1), key=lambda r: ORDER[r[1]["action"]])
+        for i, row in ordered:
+            yield ("blockedStatic" if row["action"] == "check" else "cleanStatic"), [upgrade_line(i, row)]
+        if only.get("pack"):
+            yield from pack_block(only["pack"])
     yield "heading", ["证据范围"]
     yield "info", [f"记录格式 {record['schema']} · SHA-256",
                    *(f"{k} · {v}" for k, v in record["sources"].items())]

@@ -140,6 +140,40 @@ def apply_upgrades(plan, data):
             "dropped": sum(r.get("inPack") is False for r in plan["rows"])}
 
 
+def upgrades_only(data):
+    """No static plan (no Java, no target jars): list the lookup by itself."""
+    if not isinstance(data, dict) or data.get("schema") != "mcbridge.upgrades/1":
+        raise ValueError("需要 mcbridge.upgrades/1 格式的官方新版查询结果")
+    target = data.get("target") if isinstance(data.get("target"), dict) else {}
+    rows = []
+    for item in data.get("artifacts") if isinstance(data.get("artifacts"), list) else []:
+        if not (isinstance(item, dict) and item.get("status") in UPGRADE_STATUS):
+            continue
+        row = {"file": re.split(r"[/\\]", str(item.get("file") or "未标名"))[-1],
+               "sha256": digest(item.get("sha256")), "modrinth": item["status"],
+               "action": "replace" if item["status"] == "official" else "check"}
+        if item["status"] == "official":
+            version = item.get("version")
+            row["officialVersion"] = str(version) if isinstance(version, (str, int)) else "版本号未知"
+            if item.get("current") is True:
+                row["currentSupportsTarget"] = True
+        if type(item.get("inPack")) is bool:
+            row["inPack"] = item["inPack"]
+        rows.append(row)
+    result = {"target": {k: target.get(k) for k in ("minecraft", "loader") if isinstance(target.get(k), str)},
+              "summary": {"artifacts": len(rows), "replace": sum(r["action"] == "replace" for r in rows),
+                          "check": sum(r["action"] == "check" for r in rows)},
+              "fetchedAt": data.get("fetchedAt") if isinstance(data.get("fetchedAt"), str) else None,
+              "rows": rows}
+    pack = data.get("pack")
+    if isinstance(pack, dict) and isinstance(pack.get("slug"), str):
+        added = pack.get("added") if isinstance(pack.get("added"), list) else []
+        result["pack"] = {"slug": pack["slug"], "version": str(pack.get("version") or "版本未知"),
+                          "added": [str(a.get("title") or a.get("project")) for a in added if isinstance(a, dict)],
+                          "dropped": sum(r.get("inPack") is False for r in rows)}
+    return result
+
+
 def conclusion(report):
     counts = report.get("static", {}).get("summary", {})
     checks = {row["status"] for row in report.get("checks", [])}
@@ -168,7 +202,7 @@ def main():
     parser.add_argument("--root", type=Path, help="游戏根目录，仅读取候选目录和标记信息")
     parser.add_argument("--readings", type=Path, help="按 mcbridge.readings/1 提取的读数 JSON")
     parser.add_argument("--upgrades", type=Path,
-                        help="checkup_upgrades.py 写出的官方新版查询结果，需与 --plan 同用")
+                        help="checkup_upgrades.py 写出的官方新版查询结果；可单独用，也可与 --plan 同用")
     parser.add_argument("--demo", action="store_true", help="回放内置 p0 和 V07，不能混用其他输入")
     parser.add_argument("--format", choices=("text", "json", "html"), default="text", help="默认 text")
     args = parser.parse_args()
@@ -177,16 +211,16 @@ def main():
             parser.error("演示不能与其他输入混用")
         args.plan = ROOT / "runs/p0-fabric-target/plan.json"
         args.readings = ROOT / "fixtures/checkup/observations.json"
-    elif not (args.plan or args.root or args.readings):
-        parser.error("请选择 --demo、--root、--plan 或 --readings")
-    if args.upgrades and not args.plan:
-        parser.error("--upgrades 需要与 --plan 同用")
+    elif not (args.plan or args.root or args.readings or args.upgrades):
+        parser.error("请选择 --demo、--root、--plan、--readings 或 --upgrades")
     try:
         report = {"schema": "mcbridge.checkup/1", "mode": "demo" if args.demo else "review", "sources": {}}
         if args.plan:
             report["static"] = static_plan(load_input(args.plan, "plan", report))
             if args.upgrades:
                 apply_upgrades(report["static"], load_input(args.upgrades, "upgrades", report))
+        elif args.upgrades:
+            report["upgradesOnly"] = upgrades_only(load_input(args.upgrades, "upgrades", report))
         if args.root:
             report["instances"] = discover(args.root)
             report["directoryStatus"] = directory_status(report["instances"])

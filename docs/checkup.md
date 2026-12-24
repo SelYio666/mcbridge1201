@@ -31,12 +31,14 @@ python -B tools/checkup.py --readings fixtures/checkup/observations.json --forma
 
 ### 查官方新版（联网，可选）
 
-很多模组作者已经发布了 1.21.1 版。换上新版就行，不需要迁移。先联网查一次，再离线体检：
+很多模组作者已经发布了 1.21.1 版。换上新版就行，不需要迁移。只需要 Python，不需要 Java 和静态计划：
 
 ```sh
 python -B tools/checkup_upgrades.py --mods "D:/Games/实例副本/mods" --out upgrades.json
-python -B tools/checkup.py --plan plan.json --upgrades upgrades.json
+python -B tools/checkup.py --upgrades upgrades.json
 ```
+
+单独使用时只分"换官方新版"和"没有官方新版"两类，结论保持待核实。已有静态计划时，加上 `--plan plan.json` 得到下面的四类：
 
 - `checkup_upgrades.py` 只向 Modrinth 发送每个 jar 的 SHA-512，不上传文件和路径。它只写 `--out` 指定的文件，不改模组目录。默认目标是 Fabric 1.21.1，可用 `--minecraft`、`--loader` 修改。
 - `checkup.py` 本身仍不联网。它按 SHA-256 把查询结果对到静态计划的每一行，目标版本不一致就拒绝读取。

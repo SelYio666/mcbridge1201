@@ -20,6 +20,14 @@ python -B tools/checkup.py --demo
 | 第二批正常出料，第一批有没有损失？ | 对比两条电炉记录。第二批都增加 4 块玻璃，最终库存分别是 6 块和 8 块。 |
 | 自定义实例可能使用哪个游戏目录？ | 用 `--root` 指定游戏根目录，查看全局和独立目录候选。发生冲突时不自动选择。 |
 | 旧版分析是否把错误算成正常？ | 用 `--plan` 重读静态计划。历史 p0 样本的 10 个文件中，5 个加载器不符，另 5 个静态阻断，静态正常为 0。 |
+| 我的模组有没有官方 1.21.1 版？ | 联网查一次 Modrinth，再离线出报告，只需要 Python。整合包玩家加 `--pack <整合包名称>`，可以看作者新版去掉了哪些模组。见下方命令。 |
+
+```sh
+python -B tools/checkup_upgrades.py --mods "<实例副本>/mods" --out upgrades.json
+python -B tools/checkup.py --upgrades upgrades.json
+```
+
+实测 Fabulously Optimized 5.4.1 的 48 个模组：45 个有官方新版，3 个没有，作者在 1.21.1 版里也去掉了这 3 个。
 
 演示使用自建世界的历史读数。指定目录只会列出候选路径，工具不会打开玩家世界、运行模组或自动修复存档。[查看参数、导出离线 HTML 和复核步骤](docs/checkup.md)
 
