@@ -235,6 +235,23 @@ class MixinInjectionScanTest {
     }
 
     @Test
+    void recordsTruncatedClassFilesInsteadOfThrowing() throws Exception {
+        Path dir = Path.of("build", "test-tmp", "mixin-truncated-class");
+        Files.createDirectories(dir);
+        Path jar = dir.resolve("broken.jar");
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("fabric.mod.json", "{\"id\":\"broken\",\"version\":\"1\"}"
+                .getBytes(StandardCharsets.UTF_8));
+        entries.put("broken/Bad.class", new byte[]{(byte) 0xca, (byte) 0xfe, (byte) 0xba});
+        writeJar(jar, entries);
+
+        ArtifactScanner.Artifact a = ArtifactScanner.scan(jar);
+        assertEquals(1, a.classCount);
+        assertEquals(1, a.errorCount());
+        assertTrue(a.errors.get(0).contains("invalid or truncated"));
+    }
+
+    @Test
     void parsesAtOrdinal() throws Exception {
         Path dir = Path.of("build", "test-tmp", "mixin-at-ordinal");
         Files.createDirectories(dir);

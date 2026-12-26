@@ -89,6 +89,21 @@ class Progress:
                 self._last_t = now
                 self._last_b = self.bytes_done
 
+    def reset(self) -> None:
+        """Reset progress in place so readers keep using the same lock object."""
+        with self.lock:
+            self.phase = "idle"
+            self.total = 0
+            self.done = 0
+            self.message = ""
+            self.error = None
+            self.bytes_done = 0
+            self.bytes_total = 0
+            self.speed = 0.0
+            self.source = ""
+            self._last_t = time.time()
+            self._last_b = 0
+
     def snapshot(self):
         with self.lock:
             return {"phase": self.phase, "total": self.total, "done": self.done,
@@ -862,6 +877,62 @@ def install_neoforge(mc: str, root: Path, progress: Progress | None = None, vers
             f"see {log_path}")
     return vid
 
+
+
+def _profile_library_paths(data: dict) -> list[Path]:
+    """Return the local library paths declared by one launcher profile."""
+    paths: list[Path] = []
+    for lib in data.get("libraries", []):
+        if not allowed_win(lib):
+            continue
+        artifact = (lib.get("downloads") or {}).get("artifact")
+        if artifact and artifact.get("path"):
+            paths.append(Path(artifact["path"]))
+            continue
+        parts = str(lib.get("name", "")).split(":")
+        if len(parts) >= 3:
+            group, artifact_name, version = parts[:3]
+            classifier = parts[3] if len(parts) > 3 else None
+            rel = f"{group.replace('.', '/')}/{artifact_name}/{version}/{artifact_name}-{version}"
+            if classifier:
+                rel += f"-{classifier}"
+            paths.append(Path(rel + ".jar"))
+    return paths
+
+
+def is_version_ready(version_id: str, root: Path) -> bool:
+    """Fast readiness check used by the launcher listing.
+
+    It catches the common partial-install state without scanning every asset object.
+    """
+    root = Path(root)
+    vdir = root / "versions" / version_id
+    meta_path = vdir / f"{version_id}.json"
+    if not meta_path.is_file():
+        return False
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        base_id = data.get("inheritsFrom") or version_id
+        base_dir = root / "versions" / base_id
+        base_meta_path = base_dir / f"{base_id}.json"
+        if not base_meta_path.is_file():
+            return False
+        base_data = data if base_id == version_id else json.loads(
+            base_meta_path.read_text(encoding="utf-8"))
+        if not (base_dir / f"{base_id}.jar").is_file():
+            return False
+        for profile in ([data] if base_id == version_id else [data, base_data]):
+            for rel in _profile_library_paths(profile):
+                if not (root / "libraries" / rel).is_file():
+                    return False
+        index = base_data.get("assetIndex") or {}
+        if not index:
+            # Legacy alpha/beta metadata predates asset indexes and is still launchable.
+            return True
+        index_id = index.get("id")
+        return bool(index_id and (root / "assets" / "indexes" / f"{index_id}.json").is_file())
+    except (OSError, TypeError, ValueError, json.JSONDecodeError):
+        return False
 
 
 def verify_install(version_id: str, root: Path) -> dict:

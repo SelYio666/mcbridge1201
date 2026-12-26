@@ -165,6 +165,36 @@ public final class Main {
         }
     }
 
+    private static Path resolveProfileArtifact(Path root, TargetProfile.Artifact artifact) {
+        if (artifact == null || artifact.path == null || artifact.path.isBlank()) return null;
+        Path path = Path.of(artifact.path);
+        return path.isAbsolute() ? path : root.resolve(path);
+    }
+
+    private static List<Path> readProfileLibClosure(Path root, TargetProfile.Artifact artifact)
+            throws IOException {
+        Path closure = resolveProfileArtifact(root, artifact);
+        if (closure == null) return List.of();
+        try {
+            JsonObject json = new GsonBuilder().create().fromJson(
+                    Files.readString(closure, StandardCharsets.UTF_8), JsonObject.class);
+            if (json == null || !json.has("classpath") || !json.get("classpath").isJsonArray()) {
+                throw new IOException("library closure has no classpath array: " + closure);
+            }
+            List<Path> paths = new ArrayList<>();
+            for (var item : json.getAsJsonArray("classpath")) {
+                if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()) {
+                    throw new IOException("library closure contains a non-string path: " + closure);
+                }
+                Path path = Path.of(item.getAsString());
+                paths.add(path.isAbsolute() ? path : root.resolve(path));
+            }
+            return paths;
+        } catch (com.google.gson.JsonParseException | IllegalStateException e) {
+            throw new IOException("invalid library closure: " + closure, e);
+        }
+    }
+
     /** Map the CLI flags onto the profile validator's input. */
     private static TargetProfile.Input targetInput(Map<String, List<String>> f, TargetProfile profile) {
         TargetProfile.Input in = new TargetProfile.Input();
@@ -179,11 +209,25 @@ public final class Main {
         }
         for (String b : f.getOrDefault("bridge-dir", List.of())) in.bridgeDirs.add(Path.of(b));
         String cj = one(f, "client-jar", null);
-        if (cj != null) in.clientJar = Path.of(cj);
+        in.clientJar = cj != null ? Path.of(cj)
+                : profile == null ? null : resolveProfileArtifact(in.root, profile.indices.clientJar);
         String mp = one(f, "mappings", null);
-        if (mp != null) in.mappings = Path.of(mp);
+        in.mappings = mp != null ? Path.of(mp)
+                : profile == null ? null : resolveProfileArtifact(in.root, profile.indices.mappings);
         for (String a : f.getOrDefault("api", List.of())) in.apiJars.add(Path.of(a));
+        if (in.apiJars.isEmpty() && profile != null && profile.indices.api != null) {
+            for (TargetProfile.Artifact a : profile.indices.api) {
+                Path path = resolveProfileArtifact(in.root, a);
+                if (path != null) in.apiJars.add(path);
+            }
+        }
         for (String l : f.getOrDefault("lib", List.of())) in.libs.add(Path.of(l));
+        if (in.libs.isEmpty() && profile != null && profile.indices.libs != null) {
+            for (TargetProfile.Artifact a : profile.indices.libs) {
+                Path path = resolveProfileArtifact(in.root, a);
+                if (path != null) in.libs.add(path);
+            }
+        }
         in.allowMissingIndices = f.containsKey("allow-missing-indices");
         in.verifyIndexHashes = !f.containsKey("no-hash");
         return in;
@@ -257,6 +301,11 @@ public final class Main {
     /** Apply versioned transform rules (field redirects) and embed the bridge classes. */
     private static void patchJar(String[] args) throws IOException {
         Map<String, List<String>> f = flags(args, 1);
+        if (f.containsKey("allow-missing-indices") || f.containsKey("no-hash")) {
+            System.err.println("patch requires complete, hash-verified indices; use profile-check for relaxed checks");
+            System.exit(2);
+            return;
+        }
         Path in = Path.of(require(f, "in"));
         Path out = Path.of(require(f, "out"));
         String rootArg = one(f, "root", null);
@@ -320,13 +369,15 @@ public final class Main {
             rules.insertBeforeCalls.addAll(part.insertBeforeCalls);
         }
         TargetIndex idx = null;
-        String clientJar = one(f, "client-jar", null);
-        String mappings = one(f, "mappings", null);
-        if (clientJar != null && mappings != null) {
-            idx = IndexBuilder.minecraft(Path.of(clientJar), readMappings(Path.of(mappings)));
-            for (String lib : f.getOrDefault("lib", List.of())) {
-                IndexBuilder.apiJar(Path.of(lib), idx);
+        TargetProfile.Input resolvedInput = targetInput(f, profile);
+        if (resolvedInput.clientJar != null && resolvedInput.mappings != null) {
+            idx = IndexBuilder.minecraft(resolvedInput.clientJar, readMappings(resolvedInput.mappings));
+            for (Path api : resolvedInput.apiJars) IndexBuilder.apiJar(api, idx);
+            List<Path> libraries = new ArrayList<>(resolvedInput.libs);
+            if (libraries.isEmpty() && profile != null) {
+                libraries.addAll(readProfileLibClosure(root, profile.indices.libClosure));
             }
+            for (Path lib : libraries) IndexBuilder.apiJar(lib, idx);
         }
         String requestedTarget = one(f, "target", null);
         if (requestedTarget != null && !requestedTarget.equals(target)) {
@@ -360,33 +411,49 @@ public final class Main {
         System.out.printf("validated %d rule file(s): schema=%s target=%s%n",
                 rulePaths.size(), rules.version, target);
         Map<String, byte[]> bridgeClasses = loadBridgeClasses(f.getOrDefault("bridge-dir", List.of()));
-        var res = top.mcbridge1201.rules.JarPatcher.patch(in, out, rules, idx, bridgeClasses);
-        System.out.printf("patched %s -> %s (classes changed=%d)%n", in.getFileName(), out.getFileName(), res.classes());
-        res.applied().forEach((k, v) -> System.out.printf("  rule %s applied %d time(s)%n", k, v));
-        List<String> required = f.getOrDefault("require-hit", List.of());
-        if (!required.isEmpty()) {
-            List<String> missing = new ArrayList<>();
-            for (String id : required) {
-                if (res.applied().getOrDefault(id, 0) == 0) {
-                    missing.add(id);
+        Path output = out.toAbsolutePath();
+        Files.createDirectories(output.getParent());
+        Path temporary = Files.createTempFile(output.getParent(), "." + output.getFileName() + ".", ".tmp");
+        boolean committed = false;
+        try {
+            var res = top.mcbridge1201.rules.JarPatcher.patch(in, temporary, rules, idx, bridgeClasses);
+            res.applied().forEach((k, v) -> System.out.printf("  rule %s applied %d time(s)%n", k, v));
+            List<String> required = f.getOrDefault("require-hit", List.of());
+            if (!required.isEmpty()) {
+                List<String> missing = new ArrayList<>();
+                for (String id : required) {
+                    if (res.applied().getOrDefault(id, 0) == 0) missing.add(id);
                 }
-            }
-            if (!missing.isEmpty()) {
-                if (alreadyPatched(in)) {
-                    System.err.println("required rule(s) not matched: " + missing);
-                    System.err.println("input already contains mcbridge1201 bridge classes; it looks patched. "
-                            + "Pass a freshly converted jar instead of a patched one.");
-                    System.exit(4);
+                if (!missing.isEmpty()) {
+                    Files.deleteIfExists(temporary);
+                    if (alreadyPatched(in)) {
+                        System.err.println("required rule(s) not matched: " + missing);
+                        System.err.println("input already contains mcbridge1201 bridge classes; it looks patched. "
+                                + "Pass a freshly converted jar instead of a patched one.");
+                        System.exit(4);
+                        return;
+                    }
+                    System.err.println("required rule(s) did not match: " + missing);
+                    System.err.println("refusing to report success; check the input jar and rule set.");
+                    System.exit(3);
+                    return;
                 }
-                System.err.println("required rule(s) did not match: " + missing);
-                System.err.println("refusing to report success; check the input jar and rule set.");
-                System.exit(3);
+                System.out.printf("required hits satisfied: %s%n", required);
             }
-            System.out.printf("required hits satisfied: %s%n", required);
+            try {
+                Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING);
+            }
+            committed = true;
+            System.out.printf("patched %s -> %s (classes changed=%d)%n", in.getFileName(), out.getFileName(), res.classes());
+            System.out.printf("  bridges embedded: %s%n", res.bridges());
+            System.out.printf("  javac bridges: %s%n", res.externalBridges());
+            System.out.printf("  sha256 %s%n", ArtifactScanner.sha256(output));
+        } finally {
+            if (!committed) Files.deleteIfExists(temporary);
         }
-        System.out.printf("  bridges embedded: %s%n", res.bridges());
-        System.out.printf("  javac bridges: %s%n", res.externalBridges());
-        System.out.printf("  sha256 %s%n", ArtifactScanner.sha256(out));
     }
 
     /** True when the jar already carries our bridge classes at top level or in a nested jar. */

@@ -170,9 +170,9 @@ def test_launcher() -> None:
         shutil.rmtree(lib)
     (lib / "versions").mkdir(parents=True)
     for name, meta in {
-        "1.21.1": {"id": "1.21.1"},
-        "24w14a": {"id": "24w14a"},
-        "b1.7.3": {"id": "b1.7.3"},
+        "1.21.1": {"id": "1.21.1", "assetIndex": {"id": "probe-assets"}},
+        "24w14a": {"id": "24w14a", "assetIndex": {"id": "probe-assets"}},
+        "b1.7.3": {"id": "b1.7.3", "assetIndex": {"id": "probe-assets"}},
         "neoforge-20.4.123": {"id": "neoforge-20.4.123", "inheritsFrom": "1.20.4"},
         "neoforge-21.1.172": {"id": "neoforge-21.1.172", "inheritsFrom": "1.21.1"},
         "One Prime Piece 1.7.6": {"id": "One Prime Piece 1.7.6"},
@@ -180,6 +180,10 @@ def test_launcher() -> None:
         d = lib / "versions" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{name}.json").write_text(json.dumps(meta), encoding="utf-8")
+        if name in {"1.21.1", "24w14a", "b1.7.3"}:
+            (d / f"{name}.jar").write_bytes(b"probe")
+    (lib / "assets" / "indexes").mkdir(parents=True)
+    (lib / "assets" / "indexes" / "probe-assets.json").write_text("{}", encoding="utf-8")
 
     server._MANIFEST_IDS = set()
     listed = [v["id"] for v in server.installed_versions(lib)]
@@ -206,13 +210,29 @@ def test_launcher() -> None:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=timeout) as r:
             return r.status, r.read()
 
-    def post(path: str, payload: dict):
+    status, body = get("/api/config")
+    config_data = json.loads(body)
+    csrf_token = config_data.get("csrf_token")
+    check("launcher /api/config exposes CSRF token", status == 200 and isinstance(csrf_token, str)
+          and len(csrf_token) >= 16, str(config_data)[:120])
+
+    def post(path: str, payload: dict, include_csrf: bool = True):
+        headers = {"Content-Type": "application/json"}
+        if include_csrf:
+            headers["X-MCBridge-CSRF"] = csrf_token
         req = urllib.request.Request(
             f"http://127.0.0.1:{port}{path}",
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"}, method="POST")
+            headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, r.read()
+
+    try:
+        post("/api/config", {}, include_csrf=False)
+        rejected_csrf = False
+    except urllib.error.HTTPError as exc:
+        rejected_csrf = exc.code == 403
+    check("launcher rejects POST without CSRF token", rejected_csrf)
 
     # launcher API surface added after the review: pack scanning and runtime listing
     packs = lib / "packs"

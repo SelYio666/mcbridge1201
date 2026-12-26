@@ -55,7 +55,7 @@ def credible_clean(item):
     counts = item.get("counts", {})
     blocking = ("missingClass", "missingMember", "descMismatch", "missingApiClass",
                 "missingApiMember", "mixinTargetsUnresolved", "mixinInjectionsUnresolved",
-                "unmappedNamespaceRefs", "externalPackages")
+                "unmappedNamespaceRefs", "externalPackages", "scanErrors")
     return (item.get("stage") == "ANALYZED" and digest(item.get("sha256"))
             and isinstance(item.get("file"), str) and item["file"].strip()
             and isinstance(counts, dict)

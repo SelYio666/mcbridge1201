@@ -105,6 +105,19 @@ class AnalyzerCoreTest {
     }
 
     @Test
+    void scanErrorsBlockStaticCleanVerdict() {
+        ArtifactScanner.Artifact a = new ArtifactScanner.Artifact();
+        a.file = "broken.jar";
+        a.loader = "fabric";
+        a.errors.add("class broken/Bad: invalid or truncated class file header");
+
+        Analyzer.Result r = new Analyzer(new TargetIndex("test"), new TargetIndex("api"), "fabric")
+                .analyze(a);
+        assertEquals("blocked_static", r.verdict);
+        assertEquals(1, r.counts.get("scanErrors"));
+    }
+
+    @Test
     void codecDispatchGenerationIncludesNullResultGuard() {
         var generated = BridgeGenerator.generate(Set.of(BridgeGenerator.CODEC_DISPATCH));
         byte[] guard = generated.get(BridgeGenerator.CODEC_DISPATCH_GUARD);

@@ -11,8 +11,14 @@ function setTaskMessage(text, kind = "") {
   box.classList.toggle("busy", kind === "busy");
 }
 
-async function api(path, opts) {
-  const r = await fetch(path, opts);
+async function api(path, opts = {}) {
+  const request = { ...opts };
+  const headers = new Headers(opts.headers || {});
+  if ((request.method || "GET").toUpperCase() !== "GET" && state.cfg?.csrf_token) {
+    headers.set("X-MCBridge-CSRF", state.cfg.csrf_token);
+  }
+  request.headers = headers;
+  const r = await fetch(path, request);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.status);
   return j;
@@ -66,10 +72,41 @@ function renderVersions() {
     el.setAttribute("role", "option");
     el.setAttribute("tabindex", "0");
     el.setAttribute("aria-selected", state.selected === v.id ? "true" : "false");
-    const type = v.inherits ? kind(v.id) : (v.type === "release" ? "正式版" : (TYPE_LABEL[v.type] || v.type));
-    el.innerHTML = `<div class="id">${v.id}${inst.has(v.id) ? ' <span class="badge">已安装</span>' : ""}</div>
-      <div class="meta">${type}${v.inherits ? " · 基于 " + v.inherits : ""}
-        ${inst.has(v.id) ? '<a class="del" data-id="' + v.id + '">删除</a> <a class="del" data-dir="' + v.id + '">目录</a>' : ""}</div>`;
+    let type;
+    if (v.inherits) {
+      type = kind(v.id);
+    } else if (v.type === "release") {
+      type = "正式版";
+    } else {
+      type = TYPE_LABEL[v.type] || v.type;
+    }
+    const id = document.createElement("div");
+    id.className = "id";
+    id.textContent = v.id;
+    if (inst.has(v.id)) {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = "已安装";
+      id.append(" ", badge);
+    }
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.append(document.createTextNode(type));
+    if (v.inherits) meta.append(document.createTextNode(" · 基于 " + v.inherits));
+    if (inst.has(v.id)) {
+      meta.append(document.createTextNode(" "));
+      const remove = document.createElement("a");
+      remove.className = "del";
+      remove.dataset.id = v.id;
+      remove.textContent = "删除";
+      meta.append(remove, document.createTextNode(" "));
+      const directory = document.createElement("a");
+      directory.className = "del";
+      directory.dataset.dir = v.id;
+      directory.textContent = "目录";
+      meta.append(directory);
+    }
+    el.append(id, meta);
     el.onclick = (e) => {
       if (e.target.classList && e.target.classList.contains("del")) {
         e.stopPropagation();
@@ -99,11 +136,24 @@ function renderVersions() {
     list.appendChild(el);
   }
   if (!items.length) {
-    list.innerHTML = `<div class="ver empty"><strong>没有找到版本</strong><div class="meta">试试其他关键词，或切换版本分类</div></div>`;
-  } else if (items.length > 400) {
+    const empty = document.createElement("div");
+    empty.className = "ver empty";
+    const title = document.createElement("strong");
+    title.textContent = "没有找到版本";
+    const hint = document.createElement("div");
+    hint.className = "meta";
+    hint.textContent = "试试其他关键词，或切换版本分类";
+    empty.append(title, hint);
+    list.appendChild(empty);
+  } else if (items.length > MAX_RENDERED) {
     const more = document.createElement("div");
     more.className = "ver more";
-    more.innerHTML = `<div class="meta">还有 ${items.length - 400} 个版本<br>输入关键词可缩小范围</div>`;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.append(document.createTextNode(`还有 ${items.length - MAX_RENDERED} 个版本`));
+    meta.append(document.createElement("br"));
+    meta.append(document.createTextNode("输入关键词可缩小范围"));
+    more.appendChild(meta);
     list.appendChild(more);
   }
 }

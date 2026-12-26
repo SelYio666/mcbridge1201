@@ -145,10 +145,14 @@ public final class ArtifactScanner {
                 if (n.endsWith(".class")) {
                     byte[] bytes = readAll(zf.getInputStream(e));
                     a.classCount++;
-                    int major = ((bytes[6] & 0xff) << 8) | (bytes[7] & 0xff);
-                    a.classFileVersionMax = Math.max(a.classFileVersionMax, major);
                     String internal = n.substring(0, n.length() - 6);
                     a.ownClasses.add(internal);
+                    if (!validClassHeader(bytes)) {
+                        a.errors.add("class " + internal + ": invalid or truncated class file header");
+                        continue;
+                    }
+                    int major = ((bytes[6] & 0xff) << 8) | (bytes[7] & 0xff);
+                    a.classFileVersionMax = Math.max(a.classFileVersionMax, major);
                     collectRefs(a, bytes, internal, false);
                 } else if (n.startsWith("META-INF/jars/") && n.endsWith(".jar")) {
                     byte[] nested = readAll(zf.getInputStream(e));
@@ -190,6 +194,14 @@ public final class ArtifactScanner {
         } catch (IOException ex) {
             a.errors.add("nested jar " + entryName + ": " + ex.getMessage());
         }
+    }
+
+    private static boolean validClassHeader(byte[] bytes) {
+        return bytes.length >= 8
+                && (bytes[0] & 0xff) == 0xca
+                && (bytes[1] & 0xff) == 0xfe
+                && (bytes[2] & 0xff) == 0xba
+                && (bytes[3] & 0xff) == 0xbe;
     }
 
     private static void collectRefs(Artifact a, byte[] classBytes, String source, boolean nested) {

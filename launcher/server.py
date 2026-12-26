@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
+import hmac
 import subprocess
 import sys
 import threading
@@ -26,6 +28,7 @@ _JVM_CACHE = {"ts": 0.0, "data": None}
 TASK_LOCK = threading.Lock()
 LAUNCHES = []
 SOURCE_CHECK = {"running": False, "started": None, "result": None, "error": None}
+CSRF_TOKEN = secrets.token_urlsafe(32)
 
 
 def summarize_canary(data: dict) -> dict:
@@ -154,6 +157,8 @@ def installed_versions(root: Path):
             continue
         if not is_mc_version(d.name):
             continue
+        if not mclaunch.is_version_ready(d.name, root):
+            continue
         try:
             data = json.loads((d / f"{d.name}.json").read_text(encoding="utf-8"))
         except Exception:
@@ -250,9 +255,17 @@ def pcl_target() -> tuple[str | None, list[str]]:
     return None, notes
 
 
-def run_install(mc, loader, version, root=None):
+def reserve_task(message: str = "") -> bool:
+    """Atomically claim the single background task slot."""
     with TASK_LOCK:
-        TASK.__init__()
+        if TASK.snapshot()["phase"] in ("start", "download"):
+            return False
+        TASK.reset()
+        TASK.set(phase="start", message=message)
+        return True
+
+
+def run_install(mc, loader, version, root=None):
     cfg = load_config()
     root = Path(root or cfg["root"])
     root.mkdir(parents=True, exist_ok=True)
@@ -316,7 +329,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001 - report, do not drop the connection
                 cfg["java"] = None
                 cfg["java_error"] = str(exc)
-            return self._send(200, cfg)
+            response = dict(cfg)
+            response["csrf_token"] = CSRF_TOKEN
+            return self._send(200, response)
         if path == "/api/pcl":
             found, notes = pcl_target()
             return self._send(200, {"dir": found, "notes": notes})
@@ -450,7 +465,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, b"guide not found", "text/plain; charset=utf-8")
             return self._send(200, guide.read_bytes(), "text/plain; charset=utf-8")
         if path.startswith("/log/"):
-            log_path = Path(unquote(path[len("/log/"):]))
+            cfg = load_config()
+            requested = Path(unquote(path[len("/log/"):]))
+            if not requested.is_absolute():
+                requested = Path(cfg["root"]) / requested
+            log_path = requested.resolve()
+            allowed = False
+            for base in (Path(cfg["root"]) / "logs", Path(cfg["root"]) / "installers"):
+                try:
+                    log_path.relative_to(base.resolve())
+                    allowed = True
+                    break
+                except ValueError:
+                    continue
+            if not allowed or not log_path.is_file():
+                return self._send(404, {"error": "no log"})
             offset = 0
             if "offset=" in self.path:
                 offset = int(self.path.split("offset=")[1].split("&")[0])
@@ -463,7 +492,11 @@ class Handler(BaseHTTPRequestHandler):
         # static
         rel = path.lstrip("/") or "index.html"
         file = (WEB / rel).resolve()
-        if not str(file).startswith(str(WEB.resolve())) or not file.exists():
+        try:
+            file.relative_to(WEB.resolve())
+        except ValueError:
+            return self._send(404, b"not found", "text/plain")
+        if not file.is_file():
             return self._send(404, b"not found", "text/plain")
         ctype = {".html": "text/html; charset=utf-8", ".js": "application/javascript",
                  ".css": "text/css", ".png": "image/png"}.get(file.suffix, "application/octet-stream")
@@ -471,6 +504,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
+        supplied_token = self.headers.get("X-MCBridge-CSRF", "")
+        if not hmac.compare_digest(supplied_token, CSRF_TOKEN):
+            return self._send(403, {"error": "missing or invalid CSRF token"})
         try:
             body = self._read_json()
         except Exception:
@@ -540,12 +576,10 @@ class Handler(BaseHTTPRequestHandler):
             pack_path = Path(pack)
             if not pack_path.exists() or pack_path.suffix.lower() != ".mrpack":
                 return self._send(400, {"error": "not a .mrpack file"})
-            if TASK.snapshot()["phase"] in ("start", "download"):
+            if not reserve_task(f"mrpack {pack_path.name}"):
                 return self._send(409, {"error": "a task is running"})
 
             def run_mrpack():
-                with TASK_LOCK:
-                    TASK.__init__()
                 try:
                     import backend
                     TASK.set(phase="download", message=f"mrpack {pack_path.name}")
@@ -565,12 +599,10 @@ class Handler(BaseHTTPRequestHandler):
             jvm_id = str(body.get("id", "")).strip()
             if not jvm_id:
                 return self._send(400, {"error": "id required"})
-            if TASK.snapshot()["phase"] in ("start", "download"):
+            if not reserve_task(f"java {jvm_id}"):
                 return self._send(409, {"error": "a task is running"})
 
             def run_jvm():
-                with TASK_LOCK:
-                    TASK.__init__()
                 try:
                     import backend
                     TASK.set(phase="download", message=f"java {jvm_id}")
@@ -588,8 +620,6 @@ class Handler(BaseHTTPRequestHandler):
             version = body.get("loader_version") or body.get("version")
             if not mc:
                 return self._send(400, {"error": "mc required"})
-            if TASK.snapshot()["phase"] in ("start", "download"):
-                return self._send(409, {"error": "a task is running"})
             target = str(body.get("target", "local"))
             root = None
             if target == "pcl":
@@ -597,6 +627,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not root:
                     return self._send(400, {"error": "没有找到 PCL2 游戏目录；请在启动器里设置",
                                             "notes": notes})
+            elif target != "local":
+                return self._send(400, {"error": "unknown install target"})
+            if not reserve_task(f"{loader} {mc}"):
+                return self._send(409, {"error": "a task is running"})
             threading.Thread(target=run_install, args=(mc, loader, version, root), daemon=True).start()
             return self._send(200, {"started": True, "target": target, "root": root})
         if path == "/api/toggle-mod":

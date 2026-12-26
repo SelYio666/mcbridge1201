@@ -230,11 +230,15 @@ public final class Analyzer {
         r.counts.put("missingConfirmedInSource", confirmed);
 
         int hard = missClass.size() + missMember.size() + mismatch.size() + missApi.size() + missApiMember.size();
-        if (a.errorCount() > 0) r.notes.add("class scan errors: " + a.errorCount());
+        int scanErrors = a.errorCount();
+        r.counts.put("scanErrors", scanErrors);
+        if (scanErrors > 0) r.notes.add("class scan errors: " + scanErrors);
         // Multi-loader jars carry Forge/NeoForge-only classes that Fabric never loads; those refs
         // must not mask the Fabric entrypoints' real incompatibilities.
         boolean fabricLoaded = !a.entrypoints.isEmpty();
-        if (!wrong.isEmpty() && "fabric".equals(targetLoader) && !fabricLoaded) {
+        if (scanErrors > 0) {
+            r.verdict = Verdict.BLOCKED_STATIC.name().toLowerCase(Locale.ROOT);
+        } else if (!wrong.isEmpty() && "fabric".equals(targetLoader) && !fabricLoaded) {
             r.verdict = Verdict.WRONG_LOADER.name().toLowerCase(Locale.ROOT);
         } else if (!"fabric".equals(a.loader) && !"neoforge".equals(targetLoader) && !wrong.isEmpty()
                 && !fabricLoaded) {
