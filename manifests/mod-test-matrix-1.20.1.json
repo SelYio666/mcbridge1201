@@ -1,0 +1,1412 @@
+{
+  "schemaVersion": 1,
+  "name": "MCBridge 1.20.1 representative mod test matrix",
+  "sourceGame": "1.20.1",
+  "createdForCommit": "73c2ef0",
+  "claimPolicy": {
+    "ordinary_mods": "Only claim broad compatibility after each active loader lane has at least 24 stratified mods and every P0 category has three independent samples.",
+    "loader_separation": "Fabric, Forge and NeoForge results must be reported separately.",
+    "evidence": "A pass requires static analysis, conversion, loading, one feature contract, and save/restart when the category persists state.",
+    "known_boundaries": [
+      "coremod",
+      "native",
+      "shader_render",
+      "render_core",
+      "platform_specific",
+      "missing_target_profile"
+    ]
+  },
+  "stages": [
+    {
+      "id": "static_scan",
+      "result": "machine_checked"
+    },
+    {
+      "id": "convert",
+      "result": "jar_and_log_checked"
+    },
+    {
+      "id": "server_boot",
+      "result": "Done_without_linkage_error"
+    },
+    {
+      "id": "client_boot",
+      "result": "title_screen_without_crash"
+    },
+    {
+      "id": "join",
+      "result": "client_joins_dedicated_server"
+    },
+    {
+      "id": "contract",
+      "result": "category_specific_assertions"
+    },
+    {
+      "id": "save_restart",
+      "result": "state_survives_full_process_restart"
+    },
+    {
+      "id": "soak",
+      "result": "fixed_duration_without_crash_or_unbounded_error"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "fabric-ironchests-5.0.2",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "ironchests",
+      "version": "5.0.2",
+      "source": "manifests/corpus.json",
+      "category": "container_persistence",
+      "priority": "P0",
+      "status": "ready",
+      "contract": [
+        "place_chest",
+        "put_take_items",
+        "custom_name_and_enchantments",
+        "save_restart",
+        "client_join"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-lithium-0.11.4",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "lithium",
+      "version": "mc1.20.1-0.11.4-fabric",
+      "source": "manifests/corpus.json",
+      "category": "mixin_optimization",
+      "priority": "P0",
+      "status": "ready",
+      "contract": [
+        "server_boot",
+        "world_load",
+        "chunk_save_restart",
+        "225_chunk_stress",
+        "soak_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "contract",
+        "save_restart",
+        "soak"
+      ]
+    },
+    {
+      "id": "fabric-appleskin-2.5.2",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "appleskin",
+      "version": "mc1.20.1-2.5.2",
+      "source": "manifests/corpus.json",
+      "category": "client_hud",
+      "priority": "P1",
+      "status": "ready",
+      "contract": [
+        "client_boot",
+        "food_hud_render",
+        "tooltip_render"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "contract"
+      ]
+    },
+    {
+      "id": "fabric-modmenu-7.2.2",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "modmenu",
+      "version": "7.2.2",
+      "source": "manifests/corpus.json",
+      "category": "client_gui_config",
+      "priority": "P1",
+      "status": "ready",
+      "contract": [
+        "client_boot",
+        "open_mod_list",
+        "open_config",
+        "toggle_option"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract"
+      ]
+    },
+    {
+      "id": "fabric-trashslot-15.1.5",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "trashslot",
+      "version": "1.20.1-15.1.5",
+      "source": "manifests/corpus.json",
+      "category": "network_container",
+      "priority": "P0",
+      "status": "ready",
+      "contract": [
+        "delete_item",
+        "take_back_item",
+        "clientbound_sync",
+        "two_clients_isolated",
+        "same_tick_two_ops"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart",
+        "soak"
+      ]
+    },
+    {
+      "id": "fabric-cloth-config",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "cloth-config",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "library_config_gui",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "open_config_screen",
+        "toggle_boolean",
+        "persist_config"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-immediatelyfast",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "immediatelyfast",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "render_optimization",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "hud_render",
+        "item_render",
+        "map_render",
+        "vertex_buffer_render",
+        "soak_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract",
+        "soak"
+      ]
+    },
+    {
+      "id": "fabric-entityculling",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "entityculling",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "render_mixin",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "visibility_scene_render",
+        "occlusion_scene_render"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract"
+      ]
+    },
+    {
+      "id": "fabric-trinkets",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "trinkets",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "slot_api_network",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "register_slot",
+        "equip_item",
+        "sync_to_client",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-terralith",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "terralith",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "worldgen_data",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "create_world_fixed_seed",
+        "locate_custom_biome",
+        "load_remote_chunk",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-origins",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "origins",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "data_network_ability",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "create_world",
+        "select_origin",
+        "ability_effect",
+        "client_server_sync",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-sodium",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "sodium",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "render_core",
+      "priority": "P0",
+      "status": "known_high_risk",
+      "contract": [
+        "client_boot",
+        "world_render",
+        "options_screen",
+        "chunk_render_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract",
+        "soak"
+      ],
+      "notes": "必须单独统计，不能用普通客户端模组的结果推断。"
+    },
+    {
+      "id": "fabric-iris",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "iris",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "shader_render",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "shader_pack_load",
+        "shader_world_render"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract"
+      ]
+    },
+    {
+      "id": "forge-jei-15.71.0.224",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "jei",
+      "version": "1.20.1-forge-15.71.0.224",
+      "source": "manifests/corpus.json",
+      "category": "recipe_gui_network",
+      "priority": "P0",
+      "status": "blocked_until_target_profile",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "recipe_view",
+        "transfer_recipe",
+        "client_server_sync"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract"
+      ]
+    },
+    {
+      "id": "forge-journeymap-6.0.7",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "journeymap",
+      "version": "1.20.1-6.0.7",
+      "source": "manifests/corpus.json",
+      "category": "client_map_render",
+      "priority": "P1",
+      "status": "blocked_until_target_profile",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "map_open",
+        "waypoint_create",
+        "map_render"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract"
+      ]
+    },
+    {
+      "id": "forge-curios-5.14.1",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "curios",
+      "version": "5.14.1+1.20.1",
+      "source": "manifests/corpus.json",
+      "category": "capability_slot_network",
+      "priority": "P0",
+      "status": "blocked_until_target_profile",
+      "contract": [
+        "register_slot",
+        "equip_curio",
+        "sync_to_client",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-patchouli-85",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "patchouli",
+      "version": "1.20.1-85-forge",
+      "source": "manifests/corpus.json",
+      "category": "data_book_gui",
+      "priority": "P1",
+      "status": "blocked_until_target_profile",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "open_book",
+        "page_navigation",
+        "recipe_page"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract"
+      ]
+    },
+    {
+      "id": "forge-create-6.0.8",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "create",
+      "version": "mc1.20.1-6.0.8",
+      "source": "manifests/corpus.json",
+      "category": "large_automation_mixin",
+      "priority": "P0",
+      "status": "blocked_until_target_profile",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "place_machine",
+        "run_kinetic_chain",
+        "contraption_move",
+        "save_restart",
+        "soak_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart",
+        "soak"
+      ]
+    },
+    {
+      "id": "forge-mekanism",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "mekanism",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "machine_energy_network",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "place_machine",
+        "insert_energy",
+        "process_item",
+        "save_restart",
+        "soak_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart",
+        "soak"
+      ]
+    },
+    {
+      "id": "forge-ae2",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "ae2",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "storage_network_capability",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "place_controller",
+        "create_network",
+        "store_extract_item",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-sophisticated-backpacks",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "sophisticated-backpacks",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "container_capability_gui",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "open_backpack",
+        "upgrade_effect",
+        "nested_storage",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-alexsmobs",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "alexsmobs",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "entity_ai_data",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "spawn_entity",
+        "entity_ai",
+        "entity_render",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-rubidium",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "rubidium",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "render_core_shader",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "world_render",
+        "options_screen",
+        "shader_or_chunk_render"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract",
+        "soak"
+      ],
+      "notes": "旧 Forge 渲染核心样本，和 Embeddium、Oculus 分开统计。"
+    },
+    {
+      "id": "neoforge-jei",
+      "lane": "neoforge_1201_to_neoforge_target",
+      "loader": "neoforge",
+      "project": "jei",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "recipe_gui_network",
+      "priority": "P1",
+      "status": "requires_neoforge_target_profile",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "recipe_view",
+        "client_server_sync"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract"
+      ]
+    },
+    {
+      "id": "neoforge-create",
+      "lane": "neoforge_1201_to_neoforge_target",
+      "loader": "neoforge",
+      "project": "create",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "large_automation_mixin",
+      "priority": "P0",
+      "status": "requires_neoforge_target_profile",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "place_machine",
+        "run_kinetic_chain",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "neoforge-mekanism",
+      "lane": "neoforge_1201_to_neoforge_target",
+      "loader": "neoforge",
+      "project": "mekanism",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "machine_energy_network",
+      "priority": "P1",
+      "status": "requires_neoforge_target_profile",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "place_machine",
+        "process_item",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-fabric-api",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "fabric-api",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "library_api",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "registry_smoke",
+        "network_smoke"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "contract"
+      ]
+    },
+    {
+      "id": "fabric-architectury-api",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "architectury-api",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "cross_loader_library",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "entrypoint_smoke",
+        "network_smoke"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "contract"
+      ]
+    },
+    {
+      "id": "fabric-cardinal-components",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "cardinal-components-api",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "data_component_network",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "attach_component",
+        "mutate_component",
+        "sync_to_client",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-farmers-delight-refabricated",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "farmers-delight-refabricated",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "content_recipe_blockentity",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "register_content",
+        "craft_recipe",
+        "place_block",
+        "open_container",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-tech-reborn",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "tech-reborn",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "machine_energy_network",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "place_machine",
+        "insert_energy",
+        "process_item",
+        "save_restart",
+        "soak_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart",
+        "soak"
+      ]
+    },
+    {
+      "id": "fabric-modern-industrialization",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "modern-industrialization",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "machine_multiblock",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "place_machine",
+        "run_process",
+        "multiblock_structure",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-yungs-better-dungeons",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "yungs-better-dungeons",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "worldgen_structure",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "create_world_fixed_seed",
+        "locate_structure",
+        "load_remote_chunk",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-betterend",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "betterend",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "worldgen_dimension_render",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "create_world_fixed_seed",
+        "enter_dimension",
+        "custom_biome",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-friends-and-foes",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "friends-and-foes",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "entity_ai_render",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "spawn_entity",
+        "entity_ai",
+        "entity_render",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "fabric-simple-voice-chat",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "voicechat",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "network_audio",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "client_server_join",
+        "voice_packet_smoke"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract"
+      ]
+    },
+    {
+      "id": "fabric-xaeros-minimap",
+      "lane": "fabric_1201_to_fabric_1211",
+      "loader": "fabric",
+      "project": "xaeros-minimap",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "client_map_gui",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "map_render",
+        "waypoint_create",
+        "save_config"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-farmers-delight",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "farmers-delight",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "content_recipe_blockentity",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "register_content",
+        "craft_recipe",
+        "place_block",
+        "open_container",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-immersive-engineering",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "immersive-engineering",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "machine_multiblock_energy",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "place_machine",
+        "multiblock_structure",
+        "energy_process",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-botania",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "botania",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "content_network_render",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "register_content",
+        "craft_recipe",
+        "place_machine",
+        "client_render",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-waystones",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "waystones",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "network_gui_persistence",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "place_waystone",
+        "teleport",
+        "client_server_sync",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-ferritecore",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "ferritecore",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "mixin_optimization",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "world_load",
+        "soak_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "contract",
+        "soak"
+      ]
+    },
+    {
+      "id": "forge-modernfix",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "modernfix",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "mixin_optimization",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "world_load",
+        "save_restart",
+        "soak_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "contract",
+        "save_restart",
+        "soak"
+      ]
+    },
+    {
+      "id": "forge-kubejs",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "kubejs",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "scripting_event_bus",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "script_register_item",
+        "script_recipe",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-pneumaticcraft",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "pneumaticcraft-repressurized",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "machine_network_gui",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "place_machine",
+        "pressure_process",
+        "open_gui",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-thermal-series",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "thermal-series",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "machine_energy_fluid",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "place_machine",
+        "energy_process",
+        "fluid_transfer",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-embeddium",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "embeddium",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "render_core",
+      "priority": "P0",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "world_render",
+        "chunk_render_30m"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract",
+        "soak"
+      ]
+    },
+    {
+      "id": "forge-oculus",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "oculus",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "shader_render",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "client_boot",
+        "shader_pack_load",
+        "shader_world_render"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "client_boot",
+        "contract"
+      ]
+    },
+    {
+      "id": "forge-ice-and-fire",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "ice-and-fire",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "entity_ai_render",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "spawn_entity",
+        "entity_ai",
+        "entity_render",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-sophisticated-storage",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "sophisticated-storage",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "container_capability_gui",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "open_storage",
+        "upgrade_effect",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    },
+    {
+      "id": "forge-createaddition",
+      "lane": "forge_1201_to_forge_target",
+      "loader": "forge",
+      "project": "createaddition",
+      "version_constraint": "1.20.1",
+      "source": "planned",
+      "category": "integration_machine_energy",
+      "priority": "P1",
+      "status": "to_resolve",
+      "contract": [
+        "server_boot",
+        "client_boot",
+        "integrated_machine",
+        "energy_transfer",
+        "save_restart"
+      ],
+      "required_stages": [
+        "static_scan",
+        "convert",
+        "server_boot",
+        "client_boot",
+        "join",
+        "contract",
+        "save_restart"
+      ]
+    }
+  ],
+  "resolution": {
+    "source": "Modrinth project/version metadata or the project official release page",
+    "game_version": "1.20.1",
+    "loader_must_match_lane": true,
+    "prefer_stable_release": true,
+    "pin_fields": [
+      "project_id",
+      "version_id",
+      "filename",
+      "download_url",
+      "sha256",
+      "dependencies"
+    ],
+    "lock_output": "manifests/mod-test-lock-1.20.1.json",
+    "do_not_execute_unpinned": true
+  },
+  "execution": {
+    "evidence_root": "runs/mod-matrix-1.20.1/<lane>/<id>/",
+    "default_timeout_sec": 600,
+    "soak_timeout_sec": 1800,
+    "max_retries": 1,
+    "retry_only_on": [
+      "download_error",
+      "process_start_timeout",
+      "known_environment_transient"
+    ],
+    "no_auto_rule_changes": true,
+    "result_file": "result.json",
+    "failure_artifacts": [
+      "conversion.log",
+      "server.log",
+      "client.log",
+      "latest-crash.txt",
+      "screenshots/"
+    ]
+  }
+}

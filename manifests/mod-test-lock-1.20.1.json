@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "sourceGame": "1.20.1",
+  "status": "partial",
+  "generatedFrom": "manifests/corpus.json",
+  "resolvedArtifacts": [
+    {
+      "matrixId": "fabric-ironchests-5.0.2",
+      "project": "ironchests",
+      "title": "Iron Chests: Restocked",
+      "loader": "fabric",
+      "versionNumber": "5.0.2",
+      "versionId": "gioHN8Aw",
+      "filename": "ironchests-5.0.2-fabric.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/n2de3t2z/versions/gioHN8Aw/ironchests-5.0.2-fabric.jar",
+      "sha256": "6a07065a3a68280e26a0fc8a3fc0d8dde10b0999432492ef6726cd583be96de6",
+      "size": 485230,
+      "dependencies": [
+        {
+          "projectId": "G1hIVOrD",
+          "versionId": "lmvJ0Hcp",
+          "dependencyType": "embedded"
+        }
+      ],
+      "clientSide": "required",
+      "serverSide": "required"
+    },
+    {
+      "matrixId": "fabric-lithium-0.11.4",
+      "project": "lithium",
+      "title": "Lithium",
+      "loader": "fabric",
+      "versionNumber": "mc1.20.1-0.11.4-fabric",
+      "versionId": "iEcXOkz4",
+      "filename": "lithium-fabric-mc1.20.1-0.11.4.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/iEcXOkz4/lithium-fabric-mc1.20.1-0.11.4.jar",
+      "sha256": "76133efe92aea907cf75562d9e26517deb170e2580e1ecd4979da2c8902de782",
+      "size": 691483,
+      "dependencies": [],
+      "clientSide": "optional",
+      "serverSide": "optional"
+    },
+    {
+      "matrixId": "fabric-appleskin-2.5.2",
+      "project": "appleskin",
+      "title": "AppleSkin",
+      "loader": "fabric",
+      "versionNumber": "2.5.2+mc1.20.1",
+      "versionId": "N5XeV21r",
+      "filename": "appleskin-fabric-mc1.20.1-2.5.2.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/EsAfCjCV/versions/N5XeV21r/appleskin-fabric-mc1.20.1-2.5.2.jar",
+      "sha256": "821241285f534fd04aa15a91f3d1a6059135bce2d4b6e409fa1ae8825b4c9702",
+      "size": 1097240,
+      "dependencies": [
+        {
+          "projectId": "P7dR8mSH",
+          "versionId": null,
+          "dependencyType": "required"
+        }
+      ],
+      "clientSide": "optional",
+      "serverSide": "optional"
+    },
+    {
+      "matrixId": "fabric-modmenu-7.2.2",
+      "project": "modmenu",
+      "title": "Mod Menu",
+      "loader": "fabric",
+      "versionNumber": "7.2.2",
+      "versionId": "lEkperf6",
+      "filename": "modmenu-7.2.2.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/mOgUt4GM/versions/lEkperf6/modmenu-7.2.2.jar",
+      "sha256": "a041b0f0305ffa5eb90120aa23768e1cfbb27583904b1751e3783c0f69382f1a",
+      "size": 721366,
+      "dependencies": [],
+      "clientSide": "required",
+      "serverSide": "unsupported"
+    },
+    {
+      "matrixId": "fabric-trashslot-15.1.5",
+      "project": "trashslot",
+      "title": "TrashSlot",
+      "loader": "fabric",
+      "versionNumber": "15.1.5+fabric-1.20.1",
+      "versionId": "rvZNAUdl",
+      "filename": "trashslot-fabric-1.20.1-15.1.5.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/vRYk0bv7/versions/rvZNAUdl/trashslot-fabric-1.20.1-15.1.5.jar",
+      "sha256": "07858324752987ed6a7a83b9dc71385fbe43ca1e16bcae91bdf57850e92435f2",
+      "size": 118660,
+      "dependencies": [
+        {
+          "projectId": "MBAkmtvl",
+          "versionId": null,
+          "dependencyType": "required"
+        }
+      ],
+      "clientSide": "required",
+      "serverSide": "required"
+    },
+    {
+      "matrixId": "forge-jei-15.71.0.224",
+      "project": "jei",
+      "title": "Just Enough Items (JEI)",
+      "loader": "forge",
+      "versionNumber": "15.71.0.224",
+      "versionId": "gwEKpCDU",
+      "filename": "jei-1.20.1-forge-15.71.0.224.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/u6dRKJwZ/versions/gwEKpCDU/jei-1.20.1-forge-15.71.0.224.jar",
+      "sha256": "30626ef01662d0d79ccaa04fb3ce8bd1a084e8031dc90e276b626ca82698ad46",
+      "size": 2393438,
+      "dependencies": [
+        {
+          "projectId": "7tEfOcA7",
+          "versionId": null,
+          "dependencyType": "required"
+        },
+        {
+          "projectId": "BOHUKqOz",
+          "versionId": null,
+          "dependencyType": "optional"
+        }
+      ],
+      "clientSide": "optional",
+      "serverSide": "optional"
+    },
+    {
+      "matrixId": "forge-journeymap-6.0.7",
+      "project": "journeymap",
+      "title": "JourneyMap",
+      "loader": "forge",
+      "versionNumber": "1.20.1-6.0.7+forge",
+      "versionId": "HWDC99DO",
+      "filename": "journeymap-forge-1.20.1-6.0.7.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/lfHFW1mp/versions/HWDC99DO/journeymap-forge-1.20.1-6.0.7.jar",
+      "sha256": "65cf198bd2ec41b2c1ac24a28544dddc74d5ef63222ebf3d393b76fa7bdc7a23",
+      "size": 4353808,
+      "dependencies": [],
+      "clientSide": "optional",
+      "serverSide": "optional"
+    },
+    {
+      "matrixId": "forge-curios-5.14.1",
+      "project": "curios",
+      "title": "Curios API",
+      "loader": "forge",
+      "versionNumber": "5.14.1+1.20.1",
+      "versionId": "IPQlZkz1",
+      "filename": "curios-forge-5.14.1+1.20.1.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/vvuO3ImH/versions/IPQlZkz1/curios-forge-5.14.1%2B1.20.1.jar",
+      "sha256": "1e817919a35b37cf30524aaec73f0ca5130452f23f168f844854df282eb8e51f",
+      "size": 398066,
+      "dependencies": [],
+      "clientSide": "required",
+      "serverSide": "required"
+    },
+    {
+      "matrixId": "forge-patchouli-85",
+      "project": "patchouli",
+      "title": "Patchouli",
+      "loader": "forge",
+      "versionNumber": "1.20.1-85-forge",
+      "versionId": "94dtOLgZ",
+      "filename": "Patchouli-1.20.1-85-FORGE.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/nU0bVIaL/versions/94dtOLgZ/Patchouli-1.20.1-85-FORGE.jar",
+      "sha256": "05f7b5d52f6b8f0fd7f8b4822fa07a192d1394d83a264309c9d221d6d4fd21c5",
+      "size": 642732,
+      "dependencies": [],
+      "clientSide": "required",
+      "serverSide": "required"
+    },
+    {
+      "matrixId": "forge-create-6.0.8",
+      "project": "create",
+      "title": "Create",
+      "loader": "forge",
+      "versionNumber": "mc1.20.1-6.0.8",
+      "versionId": "8amzvn9x",
+      "filename": "create-1.20.1-6.0.8.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/LNytGWDc/versions/8amzvn9x/create-1.20.1-6.0.8.jar",
+      "sha256": "6fbb910c367dbce8e4fc7e5bf64b6edd4de980906ed00af8e47e4af843c0d9b0",
+      "size": 19170905,
+      "dependencies": [],
+      "clientSide": "optional",
+      "serverSide": "required"
+    }
+  ],
+  "pendingMatrixIds": [
+    "fabric-cloth-config",
+    "fabric-immediatelyfast",
+    "fabric-entityculling",
+    "fabric-trinkets",
+    "fabric-terralith",
+    "fabric-origins",
+    "fabric-sodium",
+    "fabric-iris",
+    "forge-mekanism",
+    "forge-ae2",
+    "forge-sophisticated-backpacks",
+    "forge-alexsmobs",
+    "forge-rubidium",
+    "neoforge-jei",
+    "neoforge-create",
+    "neoforge-mekanism",
+    "fabric-fabric-api",
+    "fabric-architectury-api",
+    "fabric-cardinal-components",
+    "fabric-farmers-delight-refabricated",
+    "fabric-tech-reborn",
+    "fabric-modern-industrialization",
+    "fabric-yungs-better-dungeons",
+    "fabric-betterend",
+    "fabric-friends-and-foes",
+    "fabric-simple-voice-chat",
+    "fabric-xaeros-minimap",
+    "forge-farmers-delight",
+    "forge-immersive-engineering",
+    "forge-botania",
+    "forge-waystones",
+    "forge-ferritecore",
+    "forge-modernfix",
+    "forge-kubejs",
+    "forge-pneumaticcraft",
+    "forge-thermal-series",
+    "forge-embeddium",
+    "forge-oculus",
+    "forge-ice-and-fire",
+    "forge-sophisticated-storage",
+    "forge-createaddition"
+  ],
+  "policy": "Do not execute a pending entry until versionId, filename, downloadUrl, sha256 and dependencies are pinned here."
+}
