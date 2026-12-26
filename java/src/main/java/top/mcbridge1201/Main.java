@@ -410,7 +410,16 @@ public final class Main {
         }
         System.out.printf("validated %d rule file(s): schema=%s target=%s%n",
                 rulePaths.size(), rules.version, target);
-        Map<String, byte[]> bridgeClasses = loadBridgeClasses(f.getOrDefault("bridge-dir", List.of()));
+        List<String> bridgeDirs = new ArrayList<>(f.getOrDefault("bridge-dir", List.of()));
+        // A target profile owns its compiled bridge locations. Load both the normal javac bridges
+        // and optional server-side Mixin ports so callers cannot accidentally omit Lithium's
+        // replacement class by passing only the client bridge directory. Explicit directories are
+        // still accepted for legacy profiles and isolated tests.
+        if (profile != null && profile.pipeline != null && profile.pipeline.output != null) {
+            addProfileBridgeDir(bridgeDirs, root, profile.pipeline.output.bridgeClasses);
+            addProfileBridgeDir(bridgeDirs, root, profile.pipeline.output.mixinClasses);
+        }
+        Map<String, byte[]> bridgeClasses = loadBridgeClasses(bridgeDirs);
         Path output = out.toAbsolutePath();
         Files.createDirectories(output.getParent());
         Path temporary = Files.createTempFile(output.getParent(), "." + output.getFileName() + ".", ".tmp");
@@ -482,6 +491,17 @@ public final class Main {
     }
 
     /** Load javac output ({@code <dir>/top/.../Foo.class}) keyed by internal class name. */
+    private static void addProfileBridgeDir(List<String> dirs, Path root, String configured) {
+        if (configured == null || configured.isBlank()) return;
+        Path path = Path.of(configured);
+        if (!path.isAbsolute()) path = root.resolve(path);
+        String normalized = path.toAbsolutePath().normalize().toString();
+        for (String existing : dirs) {
+            if (Path.of(existing).toAbsolutePath().normalize().toString().equals(normalized)) return;
+        }
+        dirs.add(normalized);
+    }
+
     private static Map<String, byte[]> loadBridgeClasses(List<String> dirs) throws IOException {
         Map<String, byte[]> out = new LinkedHashMap<>();
         for (String dir : dirs) {

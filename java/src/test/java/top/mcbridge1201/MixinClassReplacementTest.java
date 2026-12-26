@@ -47,6 +47,57 @@ class MixinClassReplacementTest {
     }
 
     @Test
+    void skipsReplacementAndConfigAdditionForUnrelatedArtifact() throws Exception {
+        Path dir = Path.of("build", "test-tmp", "mixin-replacement-unrelated");
+        Files.createDirectories(dir);
+        Path in = dir.resolve("in.jar");
+        Path out = dir.resolve("out.jar");
+        writeJar(in, Map.of("other/Mod.class", clazz("other/Mod", 1)));
+
+        RuleSet rs = new RuleSet();
+        RuleSet.MixinClassReplacement replacement = new RuleSet.MixinClassReplacement();
+        replacement.id = "entityculling.replace-class";
+        replacement.targetClass = "dev/tr7zw/entityculling/mixin/EntityRendererMixin";
+        replacement.replacementClass = replacement.targetClass;
+        rs.mixinClassReplacements.add(replacement);
+        RuleSet.MixinConfigAddition addition = new RuleSet.MixinConfigAddition();
+        addition.id = "entityculling.readd-config";
+        addition.config = "entityculling.mixins.json";
+        addition.mixinClass = "EntityRendererMixin";
+        rs.mixinConfigAdditions.add(addition);
+
+        JarPatcher.Result res = JarPatcher.patch(in, out, rs, null, Map.of());
+        assertFalse(res.applied().containsKey(replacement.id));
+        assertFalse(res.applied().containsKey(addition.id));
+        try (ZipFile zf = new ZipFile(out.toFile())) {
+            assertNotNull(zf.getEntry("other/Mod.class"));
+            assertNull(zf.getEntry("dev/tr7zw/entityculling/mixin/EntityRendererMixin.class"));
+            assertNull(zf.getEntry("entityculling.mixins.json"));
+        }
+    }
+
+    @Test
+    void failsWhenArtifactContainsTargetButReplacementIsMissing() throws Exception {
+        Path dir = Path.of("build", "test-tmp", "mixin-replacement-missing");
+        Files.createDirectories(dir);
+        Path in = dir.resolve("in.jar");
+        Path out = dir.resolve("out.jar");
+        writeJar(in, Map.of("test/Target.class", clazz("test/Target", 1)));
+
+        RuleSet rs = new RuleSet();
+        RuleSet.MixinClassReplacement replacement = new RuleSet.MixinClassReplacement();
+        replacement.id = "synthetic.replace-class";
+        replacement.targetClass = "test/Target";
+        replacement.replacementClass = "test/Replacement";
+        rs.mixinClassReplacements.add(replacement);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> JarPatcher.patch(in, out, rs, null, Map.of()));
+        assertTrue(error.getMessage().contains("compiled mixin replacement missing"));
+        assertFalse(Files.exists(out));
+    }
+
+    @Test
     void replacesTargetAndEmbedsHelpers() throws Exception {
         Path dir = Path.of("build", "test-tmp", "mixin-replacement");
         Files.createDirectories(dir);

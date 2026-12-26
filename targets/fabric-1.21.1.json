@@ -196,6 +196,7 @@
     ],
     "output": {
       "bridgeClasses": "work/targets/fabric-1.21.1/bridges",
+      "mixinClasses": "work/mixins",
       "cache": "work/targets/fabric-1.21.1/cache",
       "convertedJars": "work/targets/fabric-1.21.1/out",
       "reports": "runs/target-fabric-1.21.1"

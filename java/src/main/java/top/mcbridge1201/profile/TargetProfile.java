@@ -109,6 +109,8 @@ public final class TargetProfile {
     /** Per-target output and cache locations; two targets must never share a directory. */
     public static final class Output {
         public String bridgeClasses;
+        /** Optional server-side Mixin ports compiled by tools/build_mixins.py. */
+        public String mixinClasses;
         public String cache;
         public String convertedJars;
         public String reports;

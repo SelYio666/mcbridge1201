@@ -90,6 +90,13 @@ public final class JarPatcher {
         Map<String, byte[]> patched = patchEntries(entries, rules, targetIndex, st, true, bridgeClasses);
         // Full mixin implementation ports (API shape changed, not just a descriptor).
         for (RuleSet.MixinClassReplacement r : rules.mixinClassReplacements) {
+            // The target profile is shared by many artifacts. A replacement is applicable only
+            // when this artifact actually contains the mixin class. Requiring every optional
+            // replacement for every input made unrelated mods fail before any useful rewrite ran.
+            // A missing class in a mod that carries the replacement is still a hard error below.
+            if (!entries.containsKey(r.targetClass + ".class")) {
+                continue;
+            }
             if (bridgeClasses == null || !bridgeClasses.containsKey(r.replacementClass)) {
                 throw new IllegalArgumentException("compiled mixin replacement missing: "
                         + r.replacementClass + " (use --bridge-dir)");
@@ -109,7 +116,10 @@ public final class JarPatcher {
         for (RuleSet.MixinConfigAddition a : rules.mixinConfigAdditions) {
             byte[] cfg = patched.get(a.config);
             if (cfg == null) {
-                throw new IllegalArgumentException("mixin config not found: " + a.config);
+                // Like class replacements, config additions belong to the artifact that owns the
+                // config. The shared target rule package can contain additions for optional mods.
+                // Skip absent configs and keep the hard failure for malformed configs below.
+                continue;
             }
             JsonObject root = JsonParser.parseString(new String(cfg, StandardCharsets.UTF_8)).getAsJsonObject();
             String key = root.has("client") ? "client" : "mixins";

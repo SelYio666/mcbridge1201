@@ -6,8 +6,9 @@ Example:
     python tools/test_launcher_e2e.py --root work/launcher-e2e --mc 1.21.1
     python tools/test_launcher_e2e.py --root work/launcher-fresh2 --no-install
 
-Exit 0 when the client reached the main menu (log has "Setting user" and "Backend library"),
-1 when it did not, 2 on setup errors.
+Exit 0 when the client reached the late client-loading gate, 1 when it did not, and 2 on
+setup errors. The gate requires the user/backend markers plus resource-manager and GUI-atlas
+markers. A screenshot is required to succeed when --screenshot is supplied.
 """
 from __future__ import annotations
 
@@ -18,6 +19,19 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# These markers occur after the client has loaded the main GUI resources. The old gate stopped
+# immediately after "Setting user" and "Backend library", which is still the Mojang loading screen.
+DEFAULT_TITLE_MARKERS = ("Reloading ResourceManager", "textures/atlas/gui.png-atlas")
+FATAL_MARKERS = (
+    "Mixin transformation of",
+    "NoClassDefFoundError",
+    "ClassNotFoundException",
+    "IncompatibleClassChangeError",
+    "BootstrapMethodError",
+    "Game crashed",
+    "OutOfMemoryError",
+    "insufficient memory for the Java Runtime Environment",
+)
 sys.path.insert(0, str(ROOT / "launcher"))
 import mclaunch  # noqa: E402
 
@@ -167,6 +181,106 @@ def _grab_window(path: str, pid: int | None = None) -> bool:
         user32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, flags)  # HWND_NOTOPMOST
 
 
+def _find_window_for_pid(pid: int):
+    """Return the first visible top-level window owned by pid on Windows."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+    except ImportError:
+        return None
+    user32 = ctypes.windll.user32
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def _enum(hwnd, _lparam):  # noqa: ANN001
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid:
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(_enum, 0)
+    return found[0] if found else None
+
+
+def _send_enter(pid: int) -> bool:
+    """Activate the game window and press Enter once."""
+    try:
+        import ctypes
+    except ImportError:
+        return False
+    hwnd = _find_window_for_pid(pid)
+    if hwnd is None:
+        return False
+    user32 = ctypes.windll.user32
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    user32.SetForegroundWindow(hwnd)
+    time.sleep(0.2)
+    user32.keybd_event(0x0D, 0, 0, 0)  # VK_RETURN
+    user32.keybd_event(0x0D, 0, 2, 0)  # KEYEVENTF_KEYUP
+    return True
+
+
+def _click_first_run_continue(pid: int) -> bool:
+    """Click the Continue button on Minecraft's first-run accessibility page."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+    except ImportError:
+        return False
+    hwnd = _find_window_for_pid(pid)
+    if hwnd is None:
+        return False
+    user32 = ctypes.windll.user32
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    user32.BringWindowToTop(hwnd)
+    user32.SetForegroundWindow(hwnd)
+    user32.SetActiveWindow(hwnd)
+    user32.SetFocus(hwnd)
+    client = wintypes.RECT()
+    user32.GetClientRect(hwnd, ctypes.byref(client))
+    client_width = client.right - client.left
+    client_height = client.bottom - client.top
+    if client_width <= 0 or client_height <= 0:
+        return False
+    # Continue is centered at about 93% of the client height. Send the click to the game
+    # window as well as moving the real cursor so GLFW receives it even when focus is shared.
+    x = client_width // 2
+    y = int(client_height * 0.93)
+    lparam = (y << 16) | x
+    user32.PostMessageW(hwnd, 0x0201, 0x0001, lparam)  # WM_LBUTTONDOWN / MK_LBUTTON
+    user32.PostMessageW(hwnd, 0x0202, 0, lparam)       # WM_LBUTTONUP
+    origin = wintypes.POINT(0, 0)
+    user32.ClientToScreen(hwnd, ctypes.byref(origin))
+    user32.SetCursorPos(origin.x + x, origin.y + y)
+    return True
+
+
+def _looks_like_first_run_accessibility(path: str) -> bool:
+    """Recognize Minecraft's first-run accessibility page from its bottom Continue button."""
+    try:
+        from PIL import Image
+        image = Image.open(path).convert("RGB")
+    except Exception:  # noqa: BLE001
+        return False
+    width, height = image.size
+    # The first-run page has one wide gray Continue button in the lower fifth. The normal title
+    # screen has its buttons higher, so this conservative crop avoids pressing Enter on it.
+    left, top = int(width * 0.32), int(height * 0.86)
+    right, bottom = int(width * 0.68), int(height * 0.97)
+    total = gray = 0
+    for y in range(top, bottom, 3):
+        for x in range(left, right, 3):
+            r, g, b = image.getpixel((x, y))
+            total += 1
+            value = (r + g + b) / 3.0
+            if max(r, g, b) - min(r, g, b) < 8 and 55 < value < 210:
+                gray += 1
+    return total > 0 and gray / total > 0.45
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(ROOT / "work" / "launcher-e2e"))
@@ -175,9 +289,14 @@ def main() -> int:
     ap.add_argument("--username", default="E2EUser")
     ap.add_argument("--require", action="append", default=[],
                     help="extra log marker that must appear (repeatable), e.g. 'Sound engine started'")
-    ap.add_argument("--screenshot", help="PNG path: grab the game window once the markers matched")
+    ap.add_argument("--title-marker", action="append", default=list(DEFAULT_TITLE_MARKERS),
+                    help="late client marker required for the title-screen gate (repeatable)")
+    ap.add_argument("--settle-seconds", type=float, default=8.0,
+                    help="seconds to keep the client running after the markers match")
+    ap.add_argument("--screenshot", help="PNG path: grab the game window after the markers matched")
     ap.add_argument("--no-install", action="store_true")
     ap.add_argument("--timeout", type=int, default=180)
+    ap.add_argument("--xmx", default="2G", help="maximum Java heap, for example 1G or 2G")
     args = ap.parse_args()
 
     root = Path(args.root).resolve()
@@ -200,7 +319,7 @@ def main() -> int:
         print("install failed:", exc)
         return 2
 
-    cmd, log, _ = mclaunch.build_command(vid, root, args.username, "2G")
+    cmd, log, _ = mclaunch.build_command(vid, root, args.username, args.xmx)
     log.parent.mkdir(parents=True, exist_ok=True)
     print("launching", vid, "->", log)
     with open(log, "w", encoding="utf-8", errors="replace") as out:
@@ -209,17 +328,35 @@ def main() -> int:
         proc = subprocess.Popen(cmd, cwd=str(root), stdout=out, stderr=subprocess.STDOUT)
         deadline = time.time() + args.timeout
         ok = False
+        screenshot_ok = args.screenshot is None
+        required_markers = [
+            f"Setting user: {args.username}",
+            "Backend library",
+            *args.title_marker,
+            *args.require,
+        ]
         try:
             while time.time() < deadline:
                 if proc.poll() is not None:
                     break
                 text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-                if (f"Setting user: {args.username}" in text and "Backend library" in text
-                        and all(marker in text for marker in args.require)):
+                if all(marker in text for marker in required_markers):
                     ok = True
                     if args.screenshot:
-                        time.sleep(4)  # let the main menu finish drawing
-                        _grab_window(args.screenshot, proc.pid)
+                        time.sleep(max(0.0, args.settle_seconds))
+                        screenshot_ok = _grab_window(args.screenshot, proc.pid)
+                        if screenshot_ok and _looks_like_first_run_accessibility(args.screenshot):
+                            print("first-run accessibility screen detected; pressing Continue")
+                            if _click_first_run_continue(proc.pid) or _send_enter(proc.pid):
+                                time.sleep(max(2.0, args.settle_seconds / 2.0))
+                                screenshot_ok = _grab_window(args.screenshot, proc.pid)
+                                if screenshot_ok and _looks_like_first_run_accessibility(args.screenshot):
+                                    print("title gate failed: first-run screen did not close")
+                                    screenshot_ok = False
+                            else:
+                                screenshot_ok = False
+                        if not screenshot_ok:
+                            print("title gate failed: screenshot was not captured or remained on first-run screen")
                     break
                 time.sleep(1)
         finally:
@@ -231,10 +368,11 @@ def main() -> int:
                     proc.kill()
 
     text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-    for bad in ("AccessDenied", "Uncaught exception in thread"):
+    for bad in (*FATAL_MARKERS, "AccessDenied", "Uncaught exception in thread"):
         if bad in text:
             print("failed marker:", bad)
             ok = False
+    ok = ok and screenshot_ok
     print("RESULT:", "OK" if ok else "FAIL")
     return 0 if ok else 1
 

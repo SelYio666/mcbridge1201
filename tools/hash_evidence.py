@@ -1922,6 +1922,7 @@ FILES = [
     "java/src/main/java/top/mcbridge1201/rules/RuleSet.java",
     "java/src/main/java/top/mcbridge1201/rules/JarPatcher.java",
     "java/src/test/java/top/mcbridge1201/JarPatcherRegistrationKeyTest.java",
+    "java/src/test/java/top/mcbridge1201/MixinClassReplacementTest.java",
     "tools/run_registration_rule.py",
     "runs/p249-registration-key-rule/README.md",
     "runs/p249-registration-key-rule/result.json",
